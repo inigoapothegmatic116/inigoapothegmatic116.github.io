@@ -206,8 +206,9 @@ function sync(t,dt){rollBelts(dt);for(const k in inst)if(k!='shard'&&k!='spark')
   rx+=-s.vy*2.2;ry+=s.vx*2.2;
   if(!moving&&!popping){z+=0.025*Math.sin(t*1.7+s.ph);rx+=0.07*Math.sin(t*1.1+s.ph);ry+=0.07*Math.cos(t*0.9+s.ph*1.3)}
   if(sel){z+=0.14+0.03*Math.sin(t*8);b=1.3}
-  // a hint: the two charms glow, rise and lean toward each other to show the swap
-  if(hint){const w=Math.max(0,Math.sin(t*4));b=1.02+0.08*(0.5+0.5*Math.sin(t*5));x+=(+el.dataset.hx||0)*0.11*w*w;y-=(+el.dataset.hy||0)*0.11*w*w;z+=0.06*w}
+  // a hint is just a glint: every so often a streak of light sweeps diagonally across the two charms
+  const hc=(t*0.7)%1,he=hc/0.38,hOn=hint&&hc<0.38;
+  if(hOn)b=1+0.14*Math.sin(Math.PI*he);
   const special=o.s>0&&o.s<5||o.s==6;
   if(special)b=Math.max(b,1.12+0.22*(0.5+0.5*Math.sin(t*4+s.ph)));
   if(popping)b=1+Math.max(0,sx-1)*3;
@@ -217,8 +218,10 @@ function sync(t,dt){rollBelts(dt);for(const k in inst)if(k!='shard'&&k!='spark')
   add(k,x,Y,z,rx,ry,rz,sx,sy,sz,_c);
   s.lx=x;s.ly=Y;s.lz=z;
   if(o.lock)add('wrap',x,Y,z-0.02,0,0,0,1,1,1);
-  if(hint&&!popping){_c.setRGB(1,0.78,0.3).multiplyScalar(0.28+0.12*Math.sin(t*4));add('halo',x,Y,FLOOR+0.17,0,0,-t*0.6,0.9,0.9,1,_c);
-   if(Math.random()<dt*4&&sparks.length<40)sparks.push({x:x+(Math.random()-.5)*0.85,y:Y+(Math.random()-.5)*0.85,z:z+0.25+Math.random()*0.35,life:0.6,max:0.6,r:Math.random()*3,big:1})}
+  if(hOn&&!popping){const d=(he-0.5)*0.9,L=2*Math.sqrt(Math.max(0.01,0.17-d*d)),k=Math.sin(Math.PI*he);
+   _c.setRGB(1,0.96,0.82).multiplyScalar(0.6*k);add('beam',x+d*0.707,Y+d*0.707,z+0.5,0,0,-Math.PI/4,L/0.96,0.45,1,_c);
+   _c.multiplyScalar(0.35);add('beam',x+d*0.707,Y+d*0.707,z+0.48,0,0,-Math.PI/4,L/0.96,1.5,0.5,_c);
+   const cid=Math.floor(t*0.7);if(he>0.82&&s.hsc!==cid&&sparks.length<40){s.hsc=cid;sparks.push({x:x+0.24,y:Y+0.24,z:z+0.5,life:0.45,max:0.45,r:0.4,big:1})}}
   // a mystery charm: a rainbow ring that wobbles round it, a shifting glow and the odd twinkle
   if(o.s==8&&!popping){_c.setHSL((t*0.3+s.ph)%1,1,0.55);add('halo',x,Y,FLOOR+0.17,0,0,t,1.0,1.0,1,_c);
    _c.setHSL((t*0.3+s.ph+0.5)%1,1,0.62);add('ring',x,Y,z+0.2,0.55*Math.sin(t*1.7+s.ph),0.55*Math.cos(t*1.3+s.ph),t*3,1.1,1.1,1,_c);
