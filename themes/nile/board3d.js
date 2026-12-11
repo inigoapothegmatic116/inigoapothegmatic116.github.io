@@ -41,6 +41,10 @@ const THEME3D={
    gold:new T.MeshStandardMaterial({color:0xffc63a,metalness:1,roughness:0.2,envMapIntensity:1.5}),
    goldFlat:new T.MeshStandardMaterial({color:0xffc63a,metalness:1,roughness:0.18,flatShading:true,envMapIntensity:1.6}),
    ankhBead:gem(0x2f8fff),
+   // the ankh is all gold: a bright polished body, deeper gold grooves and a mirror-bright boss where the arms cross
+   ankhGold:new T.MeshStandardMaterial({color:0xffcf48,metalness:1,roughness:0.1,flatShading:true,envMapIntensity:2.2,emissive:0x3a2600}),
+   ankhDeep:new T.MeshStandardMaterial({color:0xd8901a,metalness:1,roughness:0.16,envMapIntensity:1.8}),
+   ankhBoss:new T.MeshStandardMaterial({color:0xfff0b0,metalness:1,roughness:0.04,envMapIntensity:2.6}),
    pink:gem(0xff6fae,{flatShading:false,roughness:0.15,clearcoat:1,sheen:0.6,sheenColor:new T.Color(0xffd0e6)}),
    pinkHi:gem(0xffc4dc,{flatShading:false,roughness:0.2}),
    pinkDeep:gem(0xd8438a,{flatShading:false,roughness:0.18}),
@@ -83,8 +87,8 @@ const THEME3D={
    ...[-1,1].flatMap(s=>[[0.16,0.38],[0.0,0.42],[-0.17,0.36]].map(([y,a])=>P(new T.BoxGeometry(0.2,0.035,0.035),0,[s*0.31,y,0.08],[0,0,s*a]))),
    ...[-1,1].map(s=>P(new T.BoxGeometry(0.03,0.14,0.03),0,[s*0.1,0.38,0.12],[0,0,-s*0.9]))],
    [M.gold,M.lapis,M.faience,M.ruby]);
-  // the ankh floats above its slot with a soft shadow beneath: chunky polished gold, a lapis inlay round the loop
-  // and down the stem, beaded arm ends, a flared foot and a turquoise jewel where the arms cross
+  // the ankh floats above its slot with a soft shadow beneath: chunky polished gold all over, deeper gold grooves round the loop
+  // and down the stem, beaded arm ends, a flared foot and a mirror-bright gold boss where the arms cross
   const loop=new T.TorusGeometry(0.135,0.068,16,36);
   const ankhParts=[
    P(loop,0,[0,0.2,0],[0,0,0],[0.95,1.28,1]),
@@ -98,7 +102,7 @@ const THEME3D={
    P(new T.IcosahedronGeometry(0.075,1),2,[0,0,0.075])];
   ankhParts.forEach(p=>{p.pos=[p.pos?p.pos[0]:0,p.pos?p.pos[1]:0,(p.pos?p.pos[2]:0)+0.34]});
   const ankh=k.merge([...ankhParts,P(new T.CircleGeometry(0.3,24),3,[0.05,-0.08,0.02],[0,0,0],[1,1.35,1])],
-   [M.goldFlat,M.lapis,M.ankhBead,M.shadow]);
+   [M.ankhGold,M.ankhDeep,M.ankhBoss,M.shadow]);
   // the lotus: a back row of deeper petals, the bright front row, golden stamens, on a lily pad
   const petal=(a,len,w,z,m,y0=-0.12)=>P(new T.SphereGeometry(1,18,10),m,[Math.sin(a)*len*0.75,y0+Math.cos(a)*len*0.75,z],[0,0,-a],[w,len,0.07]);
   const lotus=k.merge([
