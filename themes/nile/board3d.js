@@ -34,7 +34,7 @@ const THEME3D={
    pinkDeep:gem(0xd8438a,{flatShading:false,roughness:0.18}),
    diamond:gem(0xffffff,{roughness:0.02,emissive:new T.Color(0xfff6d0).multiplyScalar(0.5)}),
    leaf:gem(0x2fae55,{flatShading:false,roughness:0.3}),
-   amber:gem(0xff9a2a,{metalness:0.25,roughness:0.12}),
+   amber:gem(0xffa232,{metalness:0.2,roughness:0.12,emissive:new T.Color(0xff9a2a).multiplyScalar(0.3)}),
    ruby:gem(0xff2438),
    emerald:gem(0x18c868),
    // the rainbow orb: swirling bands of every charm colour under a pearly coat
@@ -92,16 +92,18 @@ const THEME3D={
    ...[-0.09,-0.03,0.03,0.09].map((x,i)=>P(new T.SphereGeometry(0.026,8,6),4,[x,-0.05+(i%2)*0.03,0.2])),
    P(new T.SphereGeometry(0.06,10,8),4,[0,-0.14,0.17])],
    [M.pink,M.pinkHi,M.pinkDeep,M.leaf,M.gold]);
-  // the pyramid: amber stone in gold ledges like courses of masonry, on a gold base, a gold capstone
-  // that catches the sun, and a lapis jewel set in the corner that faces the player
-  const SQ=Math.PI/4,H=0.62,R0=0.42,yb=-0.33,rAt=y=>R0*(1-(y-yb)/H);
-  const pyr=new T.ConeGeometry(R0,H,4,1);pyr.rotateY(SQ);pyr.scale(1,1,0.75);pyr.translate(0,-0.02,0.3);
-  const band=y=>{const r=rAt(y),g=new T.CylinderGeometry(r*1.02+0.012,r*1.02+0.02,0.026,4,1);g.rotateY(SQ);g.scale(1,1,0.75);g.translate(0,y,0.3);return P(g,1)};
-  const cap=new T.ConeGeometry(0.125,0.17,4,1);cap.rotateY(SQ);cap.scale(1,1,0.75);cap.translate(0,0.205,0.3);
-  const pyramid=k.merge([P(pyr,0),band(-0.3),band(-0.17),band(-0.04),band(0.09),P(cap,1),
-   P(new T.OctahedronGeometry(0.035,0),3,[0,0.3,0.3]),
-   P(new T.SphereGeometry(0.055,14,10),2,[0,-0.12,0.495],[0,0,0],[1,1.2,0.6]),
-   P(new T.TorusGeometry(0.06,0.014,6,20),1,[0,-0.12,0.5],[0,0,0],[1,1.2,1])],
+  // the pyramid stands up out of the board toward the player, like a real one on the sand: amber stone in gold
+  // ledges like courses of masonry, a gold capstone with a diamond tip, and a lapis jewel on the face toward the player
+  const SQ=Math.PI/4,H=0.68,R0=0.55,z0=0.02,up=g=>{g.rotateY(SQ);g.rotateX(Math.PI/2);return g},rAt=h=>R0*(1-h/H);
+  const pyr=up(new T.ConeGeometry(R0,H,4,1));pyr.translate(0,0,z0+H/2);
+  const band=h=>{const r=rAt(h),g=up(new T.CylinderGeometry(r*1.02+0.01,r*1.02+0.018,0.024,4,1));g.translate(0,0,z0+h);return P(g,1)};
+  const ch=0.17,cap=up(new T.ConeGeometry(rAt(H-ch)*1.06,ch,4,1));cap.translate(0,0,z0+H-ch/2);
+  const foot=up(new T.CylinderGeometry(R0*1.04,R0*1.08,0.04,4,1));foot.translate(0,0,z0+0.02);
+  const sf=0.707*rAt(0.2),fa=Math.atan2(0.707*R0,H);
+  const pyramid=k.merge([P(pyr,0),band(0.12),band(0.25),band(0.38),P(cap,1),P(foot,1),
+   P(new T.OctahedronGeometry(0.035,0),3,[0,0,z0+H+0.03]),
+   P(new T.SphereGeometry(0.055,14,10),2,[0,-sf-0.005,z0+0.2],[Math.PI/2-fa,0,0],[1,1,0.55]),
+   P(new T.TorusGeometry(0.062,0.014,6,20),1,[0,-sf,z0+0.2],[Math.PI/2-fa,0,0])],
    [M.amber,M.goldFlat,M.lapis,M.diamond]);
   // the sun disc: a ruby brilliant in a gold bezel, long and short rays turning about it
   const brill=new T.LatheGeometry([[0,0.02],[0.2,0.05],[0.27,0.17],[0.18,0.27],[0,0.28]].map(([x,y])=>new T.Vector2(x,y)),12);brill.rotateX(Math.PI/2);
