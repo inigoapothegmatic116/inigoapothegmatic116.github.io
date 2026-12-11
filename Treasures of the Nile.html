@@ -541,6 +541,33 @@ header{position:relative;padding-right:calc(max(4vw,16px) + 170px)}header .kit{p
 .chests button.has3d{background:radial-gradient(ellipse at 50% 40%,#ffd36a22,#0000 70%),#0b1730;padding:6px 10px 10px}
 .chests button.has3d.opened{background:radial-gradient(ellipse at 50% 35%,#ffd36a55,#0000 70%),#0b1730}
 @media (max-width:560px){.chests canvas.chest3d{width:124px;height:108px}.chests button{min-width:120px}}
+
+/* ---------- power-ups: a bar of big glowing buttons right under the board ---------- */
+.play .boost{position:relative;z-index:2;margin:16px auto 0;max-width:660px;width:100%;padding:0 4px}
+.play .boost h2{text-align:center;font-size:19px;margin-bottom:10px}
+.play .boost>p:not(#tip){display:none}
+.play #tip{text-align:center;color:#ffe7a8;font-weight:700;margin:8px 0 0;min-height:1.2em}
+.play .bgrid{display:flex;justify-content:center;gap:10px}
+.play .bb{position:relative;flex:1 1 0;max-width:122px;min-height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px 4px 8px;
+ border-radius:22px;text-align:center;font-size:13px;line-height:1.15;color:#fff6dc;background:radial-gradient(circle at 50% 32%,#355a9e,#0c1d3b 72%);
+ border:3px solid #ffd36a;box-shadow:0 0 0 3px #ffd36a33,0 0 18px #ffcf4a66,inset 0 2px 0 #ffffff30,0 6px 12px #000a;transition:transform .15s}
+.play .bb svg{width:56px;height:56px;filter:drop-shadow(0 3px 3px #000a)}
+.play .bb small{display:none}
+.play .bb .nm{font-weight:800;text-shadow:0 1px 2px #000}
+.play .bb .bdg{position:absolute;top:-9px;right:-7px;min-width:28px;height:28px;border-radius:14px;background:#d8401c;color:#fff;font:800 16px/24px system-ui,sans-serif;font-style:normal;border:2px solid #fff3c0;padding:0 6px;box-shadow:0 2px 6px #0008}
+.play .bb .bdg.lk{background:#34466e;font-size:11px;line-height:24px}
+.play .bb .bdg.by{background:#2a8a3a;font-size:11px;line-height:24px}
+.play .bb.ready{animation:pwr 1.8s ease-in-out infinite}
+.play .bb.ready:hover{transform:translateY(-3px) scale(1.05)}
+@keyframes pwr{50%{box-shadow:0 0 0 6px #ffd36a55,0 0 34px #ffcf4add,inset 0 2px 0 #ffffff30,0 6px 12px #000a}}
+.play .bb.lock{filter:grayscale(.75) brightness(.7);border-color:#7f92bf;box-shadow:0 4px 10px #0008}
+.play .bb.on{background:radial-gradient(circle at 50% 35%,#fff3b0,#e0a020 75%);color:#2a1a00;transform:scale(1.08);animation:none;box-shadow:0 0 0 5px #fff6,0 0 40px #ffcf4a}
+.play .bb.on .nm{text-shadow:none}
+.play .bb:disabled{opacity:1}
+@media (max-width:560px){
+ .play .bgrid{gap:6px}.play .bb{min-height:82px;border-radius:16px;padding:8px 2px 6px;font-size:10.5px}
+ .play .bb svg{width:40px;height:40px}.play .bb .bdg{min-width:22px;height:22px;font-size:13px;line-height:19px;top:-7px;right:-4px;padding:0 4px}
+ .play .bb .bdg.lk,.play .bb .bdg.by{font-size:9px;line-height:19px}.play .boost h2{font-size:16px;margin-bottom:8px}}
 </style>
 </head>
 <body>
@@ -600,7 +627,7 @@ header{position:relative;padding-right:calc(max(4vw,16px) + 170px)}header .kit{p
 </div>
 <header><h1>Treasures of the Nile</h1><p>Line up three or more matching charms.</p><div class="kit"><button data-go="gift" class="kgift" aria-label="Treasure chest" title="Treasure chest">🎁<em></em></button><button data-go="snd" aria-label="Sound on or off" title="Sound on or off">🔊</button><button data-go="settings" aria-label="Settings" title="Settings">⚙️</button></div></header>
 <main>
- <div class="play"><div id="gbar" aria-live="polite"></div><div class="frame"><div id="board" aria-label="Game board"></div><svg class="corn tl" viewBox="0 0 100 100" aria-hidden="true"><use href="#medal"/></svg><svg class="corn tr" viewBox="0 0 100 100" aria-hidden="true"><use href="#medal"/></svg><svg class="corn bl" viewBox="0 0 100 100" aria-hidden="true"><use href="#medal"/></svg><svg class="corn br" viewBox="0 0 100 100" aria-hidden="true"><use href="#medal"/></svg></div></div>
+ <div class="play"><div id="gbar" aria-live="polite"></div><div class="frame"><div id="board" aria-label="Game board"></div><svg class="corn tl" viewBox="0 0 100 100" aria-hidden="true"><use href="#medal"/></svg><svg class="corn tr" viewBox="0 0 100 100" aria-hidden="true"><use href="#medal"/></svg><svg class="corn bl" viewBox="0 0 100 100" aria-hidden="true"><use href="#medal"/></svg><svg class="corn br" viewBox="0 0 100 100" aria-hidden="true"><use href="#medal"/></svg></div><div class="boost" title="Free! Finish levels in fewer moves to earn stars. Stars unlock power-ups, and wins and chests refill them. Coins can buy more."><h2>Power-ups <span id="tstars" style="font-family:'Atkinson Hyperlegible';font-size:17px;color:var(--ink)"></span></h2><p>Free! Finish levels in fewer moves to earn stars. Stars unlock power-ups, and wins and chests refill them. Coins can buy more.</p><div class="bgrid" id="bgrid"></div><p id="tip" aria-live="polite"></p></div></div>
  <section class="panel">
   <div id="foe" hidden></div>
   <div class="big"><div><small id="mlab">Moves left</small><b id="moves">20</b></div><div><small>Score</small><b id="score">0</b></div></div>
@@ -616,7 +643,6 @@ header{position:relative;padding-right:calc(max(4vw,16px) + 170px)}header .kit{p
    <button id="gfxB" hidden title="Auto picks the best look your device can run smoothly">Graphics: Auto</button>
    <button id="howB">How to play</button>
   </div>
-  <div class="boost"><h2>Power-ups <span id="tstars" style="font-family:'Atkinson Hyperlegible';font-size:17px;color:var(--ink)"></span></h2><p>Free! Finish levels in fewer moves to earn stars. Stars unlock power-ups, and wins and chests refill them. Coins can buy more.</p><div class="bgrid" id="bgrid"></div><p id="tip" aria-live="polite"></p></div>
  </section>
 </main>
 <div id="journey" hidden aria-label="Journey map">
@@ -1732,7 +1758,7 @@ function undo(){if(!undoS||busy||over)return;unhint();setSel(null);B.innerHTML='
 /* ---------- power-ups ---------- */
 function bhud(){const ts=totalStars();$('tstars').textContent='· '+ts+' ★ earned';
  $('bgrid').innerHTML=BO.map(b=>{const lock=ts<b.need,n=charges[b.id]||0,buy=!lock&&!n;
-  return `<button class="bb ${aim===b.id?'on':''}" data-b="${b.id}" ${lock||(buy&&coins<50)||(b.id=='jar'&&relaxed)?'disabled':''} title="${b.desc}"><svg viewBox="0 0 100 100">${b.svg}</svg><span>${b.name} ${lock||buy?'':'×'+n}<small>${lock?'Unlocks at '+b.need+' ★':buy?'Buy one: 50 coins':b.desc}</small></span></button>`}).join('')}
+  return `<button class="bb ${aim===b.id?'on':''} ${lock?'lock':buy?'buy':'ready'}" data-b="${b.id}" ${lock||(buy&&coins<50)||(b.id=='jar'&&relaxed)?'disabled':''} title="${b.name}: ${b.desc}${lock?' (unlocks at '+b.need+' stars)':buy?' (buy one for 50 coins)':''}" aria-label="${b.name}: ${lock?'unlocks at '+b.need+' stars':buy?'buy one for 50 coins':n+' ready. '+b.desc}"><svg viewBox="0 0 100 100">${b.svg}</svg><span class="nm">${b.name}</span>${lock?`<i class="bdg lk">🔒 ${b.need}★</i>`:buy?'<i class="bdg by">50 coins</i>':`<i class="bdg">${n}</i>`}<small>${b.desc}</small></button>`}).join('')}
 $('bgrid').addEventListener('click',async e=>{const el=e.target.closest('.bb');if(!el||busy||over)return;const b=BO.find(x=>x.id==el.dataset.b);
  if(!(charges[b.id]>0)){if(coins>=50){coins-=50;charges[b.id]=1;save();bhud();hud();SFX.coin();tip(`Bought a ${b.name} for 50 coins.`)}return}
  if(b.aim){aim=aim===b.id?null:b.id;B.classList.toggle('aim',!!aim);setSel(null);tip(aim?(aim=='mallet'?'Click the charm you want to smash.':aim=='pot'?'Click the middle of the square you want to blast.':'Click any charm in the row you want to clear.'):'');bhud();return}
