@@ -541,6 +541,17 @@ header{position:relative;padding-right:calc(max(4vw,16px) + 170px)}header .kit{p
 .chests button.has3d{background:radial-gradient(ellipse at 50% 40%,#ffd36a22,#0000 70%),#0b1730;padding:6px 10px 10px}
 .chests button.has3d.opened{background:radial-gradient(ellipse at 50% 35%,#ffd36a55,#0000 70%),#0b1730}
 @media (max-width:560px){.chests canvas.chest3d{width:124px;height:108px}.chests button{min-width:120px}}
+#title .tchest{position:relative;display:block;margin:18px auto 0;width:min(60vw,250px);padding:4px 6px 12px;border-radius:26px;border:3px solid #fff3c0;cursor:pointer;
+ background:radial-gradient(ellipse at 50% 45%,#ffe58a77,#e0a02033 60%,#0b1730dd);box-shadow:0 0 0 4px #ffd36a55,0 0 54px #ffcf4acc,0 10px 24px #000b;animation:tcb 1.1s ease-in-out infinite alternate;isolation:isolate}
+#title .tchest[hidden]{display:none}
+#title .tchest canvas.chest3d,#title .tchest>svg{width:100%;height:auto;aspect-ratio:1.15;display:block}
+#title .tchest .tglow{position:absolute;inset:-28%;z-index:-1;border-radius:50%;pointer-events:none;background:repeating-conic-gradient(#ffe58a40 0 9deg,#0000 9deg 20deg);
+ -webkit-mask:radial-gradient(circle,#000 25%,#0000 68%);mask:radial-gradient(circle,#000 25%,#0000 68%);animation:spin 14s linear infinite}
+#title .tchest .tcl{position:absolute;top:-18px;left:50%;transform:translateX(-50%) rotate(-3deg);white-space:nowrap;background:#c23a1a;color:#fff;font:900 19px system-ui,sans-serif;padding:4px 16px;border-radius:14px;border:2px solid #ffd8a0;box-shadow:0 4px 10px #0008}
+#title .tchest .tct{display:block;margin:-4px 16px 0;padding:7px 10px;border-radius:12px;background:linear-gradient(#ffe58a,#e0a020);color:#3a2400;font:900 21px system-ui,sans-serif;box-shadow:0 3px 8px #0007}
+@keyframes tcb{from{transform:scale(1) rotate(-2.5deg)}to{transform:scale(1.06) rotate(2.5deg)}}
+@media (min-width:1000px){#title .tchest{position:absolute;right:4vw;top:50%;margin:-150px 0 0;width:min(24vw,300px)}}
+@media (max-width:560px){#title .tchest{width:min(54vw,210px);margin-top:16px}#title .tchest .tct{font-size:18px}}
 
 /* ---------- power-ups: a bar of big glowing buttons right under the board ---------- */
 .play .boost{position:relative;z-index:2;margin:16px auto 0;max-width:660px;width:100%;padding:0 4px}
@@ -1700,7 +1711,8 @@ function showTitle(){const n=Math.min(unlocked,200),has3d=journeyOK();
   <h1><span class="t1">Treasures</span><span class="t2">of the Nile</span></h1>
   <div class="tcat">${CAT}</div>
   <div class="row"><button class="main" data-go="pick" data-n="${n-1}">▶ Play level ${n}</button></div>
-  <div class="row"><button data-go="menu">Journey map</button><button data-go="village">Village</button><button data-go="relax">Relaxed play</button><button data-go="how">How to play</button></div></div>
+  <div class="row"><button data-go="menu">Journey map</button><button data-go="village">Village</button><button data-go="relax">Relaxed play</button><button data-go="how">How to play</button></div>
+  <button class="tchest" data-go="gift" hidden aria-label="A free treasure chest is ready: tap to open it"><span class="tglow"></span><span class="tcl">A free chest!</span><b class="tct">Tap to open</b></button></div>
  <div class="tfoot">Seven Realms Games</div><div class="kit"><button data-go="gift" class="kgift" aria-label="Treasure chest" title="Treasure chest">🎁<em></em></button><button data-go="snd" aria-label="Sound on or off" title="Sound on or off">${sound?'🔊':'🔇'}</button><button data-go="settings" aria-label="Settings" title="Settings">⚙️</button></div>`;
  const sp=t.querySelector('.tsp');for(let i=0;i<28;i++){const e=document.createElement('i');const z=3+Math.random()*7;
   e.style.cssText=`--x:${Math.random()*100}%;--s:${z}px;--d:${7+Math.random()*9}s;--w:${-Math.random()*14}s;--dx:${(Math.random()-0.5)*160}px`;sp.appendChild(e)}
@@ -1817,7 +1829,9 @@ function setOpt(k){if(k=='sound')sb.onclick();else if(k=='music')mb.onclick();
 /* ---------- a free treasure chest every hour, from any screen ---------- */
 const GIFT_MS=3600000;let giftAt=ld('giftAt',0),giftN=ld('giftN',0);
 const giftReady=()=>Date.now()>=giftAt,giftLeft=()=>{const m=Math.max(1,Math.ceil((giftAt-Date.now())/60000));return m>=60?Math.floor(m/60)+'h '+(m%60)+'m':m+'m'};
-function giftTick(){const r=giftReady(),t=r?'Open!':giftLeft();document.querySelectorAll('button[data-go=gift]').forEach(b=>{b.classList.toggle('ready',r);let e=b.querySelector('em');if(!e){e=document.createElement('em');b.appendChild(e)}e.textContent=t;
+function bigChest(r){document.querySelectorAll('#title .tchest').forEach(b=>{b.hidden=!r;if(!r)return;const k=(giftN+1)%4==0?'gold':'wood';
+  if(!(window.Chest3D&&Chest3D.mount(b,k,null))&&!b.querySelector('svg'))b.insertAdjacentHTML('afterbegin',chestSVG(k))})}
+function giftTick(){bigChest(giftReady());const r=giftReady(),t=r?'Open!':giftLeft();document.querySelectorAll('button[data-go=gift]:not(.tchest)').forEach(b=>{b.classList.toggle('ready',r);let e=b.querySelector('em');if(!e){e=document.createElement('em');b.appendChild(e)}e.textContent=t;
  b.setAttribute('aria-label',r?'A treasure chest is ready: open it':'Next treasure chest in '+t)})}
 setInterval(giftTick,15000);
 function giftCard(){if(!giftReady()){showCard(`<div class="chests"><button disabled data-k="wood">${chestSVG('wood')}<span>${giftLeft()} to go</span></button></div><h2>Treasure chest</h2><p>A new chest arrives every hour. The next one is on its way in <b>${giftLeft()}</b>.</p><p class="small">Winning levels and beating monsters earns chests too.</p><div class="row"><button class="main" data-go="close">OK</button></div>`);return}
