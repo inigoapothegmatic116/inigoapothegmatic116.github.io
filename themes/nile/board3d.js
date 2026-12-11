@@ -44,6 +44,10 @@ const THEME3D={
    // the ankh is all gold: a bright polished body, deeper gold grooves and a mirror-bright boss where the arms cross
    ankhGold:new T.MeshStandardMaterial({color:0xffcf48,metalness:1,roughness:0.1,flatShading:true,envMapIntensity:2.2,emissive:0x3a2600}),
    ankhDeep:new T.MeshStandardMaterial({color:0xd8901a,metalness:1,roughness:0.16,envMapIntensity:1.8}),
+   // pyramid sides: shaded metal so the shape reads as solid (light from the upper left)
+   pyrR:new T.MeshStandardMaterial({color:0xc98a1c,metalness:0.85,roughness:0.28,flatShading:true,envMapIntensity:1.2}),
+   pyrL:new T.MeshStandardMaterial({color:0x8a5814,metalness:0.8,roughness:0.32,flatShading:true,envMapIntensity:1.0}),
+   pyrB:new T.MeshStandardMaterial({color:0x5c3a0e,metalness:0.7,roughness:0.4,flatShading:true,envMapIntensity:0.8}),
    ankhBoss:new T.MeshStandardMaterial({color:0xfff0b0,metalness:1,roughness:0.04,envMapIntensity:2.6}),
    pink:gem(0xff6fae,{flatShading:false,roughness:0.15,clearcoat:1,sheen:0.6,sheenColor:new T.Color(0xffd0e6)}),
    pinkHi:gem(0xffc4dc,{flatShading:false,roughness:0.2}),
@@ -113,7 +117,7 @@ const THEME3D={
    ...[-0.09,-0.03,0.03,0.09].map((x,i)=>P(new T.SphereGeometry(0.026,8,6),4,[x,-0.05+(i%2)*0.03,0.2])),
    P(new T.SphereGeometry(0.06,10,8),4,[0,-0.14,0.17])],
    [M.pink,M.pinkHi,M.pinkDeep,M.leaf,M.gold]);
-  // the pyramid stands up out of the board toward the player, like a real one on the sand: amber stone in gold
+  // the pyramid stands up out of the board toward the player: an amber front, gold sides, bright gold ridges, ledges
   // ledges like courses of masonry, a gold capstone with a diamond tip, and a lapis jewel on the face toward the player
   const SQ=Math.PI/4,H=0.68,R0=0.55,z0=0.02,up=g=>{g.rotateY(SQ);g.rotateX(Math.PI/2);return g},rAt=h=>R0*(1-h/H);
   const pyr=up(new T.ConeGeometry(R0,H,4,1));pyr.translate(0,0,z0+H/2);
@@ -121,11 +125,19 @@ const THEME3D={
   const ch=0.17,cap=up(new T.ConeGeometry(rAt(H-ch)*1.06,ch,4,1));cap.translate(0,0,z0+H-ch/2);
   const foot=up(new T.CylinderGeometry(R0*1.04,R0*1.08,0.04,4,1));foot.translate(0,0,z0+0.02);
   const sf=0.707*rAt(0.2),fa=Math.atan2(0.707*R0,H);
-  const pyramid=k.merge([P(pyr,0),band(0.12),band(0.25),band(0.38),P(cap,1),P(foot,1),
+  // each side its own finish so the shape reads as solid: the amber face toward the player, a bright gold face on the right,
+  // a deeper gold one on the left and the back; polished gold ridges run up all four edges
+  const A=0.707*R0,cor=[[-A,-A],[A,-A],[A,A],[-A,A]],apex=new T.Vector3(0,0,z0+H),faceMat=[0,4,7,5];
+  const faces=cor.map(([x0,y0],i)=>{const[x1,y1]=cor[(i+1)%4],g=new T.BufferGeometry();
+   g.setAttribute('position',new T.Float32BufferAttribute([x0,y0,z0,x1,y1,z0,apex.x,apex.y,apex.z],3));g.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,0.5,1],2));g.computeVertexNormals();
+   return P(g,faceMat[i])});
+  const ridges=cor.map(([x,y])=>{const b0=new T.Vector3(x*1.01,y*1.01,z0),d=apex.clone().sub(b0),L=d.length(),q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),d.clone().normalize()),
+   e=new T.Euler().setFromQuaternion(q),m=b0.clone().add(apex).multiplyScalar(0.5);return P(new T.CylinderGeometry(0.016,0.022,L,8),6,[m.x,m.y,m.z],[e.x,e.y,e.z])});
+  const pyramid=k.merge([...faces,...ridges,band(0.12),band(0.25),band(0.38),P(cap,6),P(foot,1),
    P(new T.OctahedronGeometry(0.035,0),3,[0,0,z0+H+0.03]),
    P(new T.SphereGeometry(0.055,14,10),2,[0,-sf-0.005,z0+0.2],[Math.PI/2-fa,0,0],[1,1,0.55]),
    P(new T.TorusGeometry(0.062,0.014,6,20),1,[0,-sf,z0+0.2],[Math.PI/2-fa,0,0])],
-   [M.amber,M.goldFlat,M.lapis,M.diamond]);
+   [M.amber,M.goldFlat,M.lapis,M.diamond,M.pyrR,M.pyrL,M.ankhBoss,M.pyrB]);
   // the sun disc: a ruby brilliant in a gold bezel, long and short rays turning about it
   const brill=new T.LatheGeometry([[0,0.02],[0.2,0.05],[0.27,0.17],[0.18,0.27],[0,0.28]].map(([x,y])=>new T.Vector2(x,y)),12);brill.rotateX(Math.PI/2);
   const sun=k.merge([P(brill,0),P(new T.TorusGeometry(0.27,0.035,8,36),1,[0,0,0.16]),P(new T.TorusGeometry(0.32,0.012,6,40),1,[0,0,0.12]),

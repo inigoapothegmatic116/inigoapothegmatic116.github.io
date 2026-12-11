@@ -83,7 +83,7 @@ main{display:grid;grid-template-columns:auto minmax(300px,410px);gap:28px;justif
 @keyframes hintg{from{background:#ffe58a14;box-shadow:0 0 6px 1px #ffe58a55,inset 0 0 6px 1px #ffe58a44}to{background:#ffe58a3a;box-shadow:0 0 22px 6px #ffe58acc,inset 0 0 16px 4px #fff3b0aa}}
 .tile.hint{animation:none;background:none;box-shadow:none}
 .tile.hint:not(.bomb):not(.lh):not(.lv)::after{content:"";position:absolute;inset:8%;border-radius:30%;pointer-events:none;z-index:3;
- background:linear-gradient(135deg,#fff0 44%,#fff6 50%,#fff0 56%) no-repeat;background-size:300% 300%;animation:hglint 2.2s ease-in-out infinite}
+ background:linear-gradient(135deg,#fff0 45%,#fff3 50%,#fff0 55%) no-repeat;background-size:300% 300%;animation:hglint 2.2s ease-in-out infinite}
 @keyframes hglint{0%{background-position:100% 100%;opacity:0}8%{opacity:1}38%{background-position:0 0;opacity:1}40%,100%{background-position:0 0;opacity:0}}
 .gl3d #board .tile.hint:not(.bomb):not(.lh):not(.lv)::after{display:none}
 @keyframes bob{from{transform:scale(1.02)}to{transform:scale(1.16) rotate(5deg)}}

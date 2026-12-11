@@ -36,7 +36,7 @@ const KIT={THREE:T,part,merge,canvasTex,noiseTex};B3.kit=KIT;
 const QY=window.Quality3D;
 function pickTier(){const mob=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent),cores=navigator.hardwareConcurrency||4,mem=navigator.deviceMemory||4;
  if(mob&&(cores<=4||mem<=2))return 0;if(mob||cores<=4)return 1;return 2}
-const TIERS=[{dpr:1,shadow:0,shards:5,spark:0},{dpr:1.5,shadow:1024,shards:8,spark:8},{dpr:2,shadow:2048,shards:12,spark:16}];
+const TIERS=[{dpr:1,shadow:0,shards:5,spark:6},{dpr:1.5,shadow:1024,shards:8,spark:14},{dpr:2,shadow:2048,shards:12,spark:24}];
 
 let R,scene,cam,boardG,canvas,key,flashL,opts,tier,N=8,W=0,cw=0,P=0,tilt=0,FLOOR=-0.1;
 let models={},inst={},trayG=null,traySig='',frameMs=[],lastT=0,raf=0,shakeT=0,shakeA=0,flashT=-9,flashFrom=new T.Vector3(),flashTo=new T.Vector3();
@@ -97,7 +97,7 @@ function buildModels(){const M=TH.materials(KIT);
  inst.ring=im({geo:new T.TorusGeometry(0.4,0.035,8,40),mats:[new T.MeshBasicMaterial({color:0xffffff,toneMapped:false})]},72,false);
  // shards for shattering charms, and twinkles of light
  inst.shard=im({geo:new T.TetrahedronGeometry(0.13),mats:[new T.MeshStandardMaterial({color:0xffffff,metalness:0.3,roughness:0.15,flatShading:true,envMapIntensity:2})]},420);
- inst.spark=im({geo:new T.PlaneGeometry(1,1),mats:[additive(glowTex('star'))]},40,false);inst.spark.receiveShadow=false;inst.spark.renderOrder=3;
+ inst.spark=im({geo:new T.PlaneGeometry(1,1),mats:[additive(glowTex('star'))]},70,false);inst.spark.receiveShadow=false;inst.spark.renderOrder=3;
  // things still buried under the charms show through as a soft dark shape, like a shadow in the sand
  if(TH.buried){const Bd=TH.buried,mk=(w,h,uv0,uv1,edge)=>{const geo=new T.PlaneGeometry(1,1),a=geo.attributes.uv;for(let i=0;i<a.count;i++)a.setY(i,uv0+a.getY(i)*(uv1-uv0));
    const map=canvasTex(w,h,(x,W,H)=>Bd.draw(x,W,H,edge)),mat=edge?additive(map,new T.Color(Bd.edge).multiplyScalar(Bd.edgeI||0.5))
@@ -221,7 +221,6 @@ function sync(t,dt){rollBelts(dt);for(const k in inst)if(k!='shard'&&k!='spark')
   if(sel){z+=0.14+0.03*Math.sin(t*8);b=1.3}
   // a hint is just a glint: every so often a streak of light sweeps diagonally across the two charms
   const hc=(t*0.45)%1,he=hc/0.3,hOn=hint&&hc<0.3;
-  if(hOn)b=1+0.05*Math.sin(Math.PI*he);
   const special=o.s>0&&o.s<5||o.s==6;
   if(special)b=Math.max(b,1.12+0.22*(0.5+0.5*Math.sin(t*4+s.ph)));
   if(popping)b=1+Math.max(0,sx-1)*3;
@@ -231,19 +230,16 @@ function sync(t,dt){rollBelts(dt);for(const k in inst)if(k!='shard'&&k!='spark')
   add(k,x,Y,z,rx,ry,rz,sx,sy,sz,_c);
   s.lx=x;s.ly=Y;s.lz=z;
   if(o.lock)add('wrap',x,Y,z-0.02,0,0,0,1,1,1);
+  // a hint is a bigger sparkle on each of the two charms, with the faintest diagonal shimmer behind it
   if(hOn&&!popping){const d=(he-0.5)*0.9,L=2*Math.sqrt(Math.max(0.01,0.17-d*d)),k=Math.sin(Math.PI*he);
-   _c.setRGB(1,0.96,0.84).multiplyScalar(0.4*k);add('beam',x+d*0.707,Y+d*0.707,z+0.5,0,0,-Math.PI/4,L/0.96,0.4,1,_c)}
-  // now and then a sideways shine runs across a random charm, the same strength as the hint's
-  if(!hint&&!moving&&!popping&&o.t>=0&&o.s==0&&!glints.has(el)&&Math.random()<dt*0.022)glints.set(el,t);
-  const g0=glints.get(el);
-  if(g0!=null){const e=(t-g0)/0.5;if(e>=1||e<0||popping||hint)glints.delete(el);
-   else{const d=(e-0.5)*0.9,L=2*Math.sqrt(Math.max(0.01,0.17-d*d)),k=Math.sin(Math.PI*e);_c.setRGB(1,0.97,0.88).multiplyScalar(0.4*k);add('beam',x+d,Y,z+0.5,0,0,Math.PI/2,L/0.96,0.4,1,_c)}}
+   _c.setRGB(1,0.96,0.84).multiplyScalar(0.16*k);add('beam',x+d*0.707,Y+d*0.707,z+0.5,0,0,-Math.PI/4,L/0.96,0.4,1,_c);
+   const cid=Math.floor(t*0.45);if(he>0.35&&s.hsc!==cid&&sparks.length<70){s.hsc=cid;sparks.push({x:x+0.2,y:Y+0.22,z:z+0.55,life:0.85,max:0.85,r:Math.random()*3,big:2})}}
   // the charms a goal still needs sit on a soft glow of their own colour
   if(want&&want.has(o.t)&&o.s==0&&!popping){_c.set(TH.gemColors[o.t]).multiplyScalar(0.45);add('halo',x,Y,FLOOR+TH.sandH[Math.min(3,sl)]+0.012,0,0,0,0.56,0.56,1,_c)}
   // a mystery charm: a rainbow ring that wobbles round it, a shifting glow and the odd twinkle
   if(o.s==8&&!popping){_c.setHSL((t*0.3+s.ph)%1,1,0.55);add('halo',x,Y,FLOOR+0.17,0,0,t,1.0,1.0,1,_c);
    _c.setHSL((t*0.3+s.ph+0.5)%1,1,0.62);add('ring',x,Y,z+0.2,0.55*Math.sin(t*1.7+s.ph),0.55*Math.cos(t*1.3+s.ph),t*3,1.1,1.1,1,_c);
-   if(Math.random()<dt*2.5&&sparks.length<40)sparks.push({x:x+(Math.random()-.5)*0.7,y:Y+(Math.random()-.5)*0.7,z:z+0.3,life:0.5,max:0.5,r:Math.random()*3})}
+   if(Math.random()<dt*2.5&&sparks.length<70)sparks.push({x:x+(Math.random()-.5)*0.7,y:Y+(Math.random()-.5)*0.7,z:z+0.3,life:0.5,max:0.5,r:Math.random()*3})}
   if(special&&!popping){const gc=TH.specialGlow[o.s]||0xffffff,p=1.1+0.5*Math.sin(t*4+s.ph);_c.set(gc).multiplyScalar(p);add('halo',x,Y,FLOOR+0.17,0,0,t*0.3,1,1,1,_c);
    if(o.s==1||o.s==2){_c.setRGB(1,0.85,0.55).multiplyScalar(0.45+0.3*Math.sin(t*6+s.ph));const a=o.s==2?Math.PI/2:0;add('beam',x,Y,z+0.16,0,0,a,1.05,0.7,1,_c);add('beam',x,Y,z+0.14,0,0,a,1.1,2.2,0.4,_c.multiplyScalar(0.22))}
    if(o.s==4){_c.setHex(0xff7a2a).multiplyScalar(0.8+0.4*Math.sin(t*5));add('ring',x,Y,z+0.18,0.35*Math.sin(t*2),0.35*Math.cos(t*2),t*2,1+0.05*Math.sin(t*6),1+0.05*Math.sin(t*6),1,_c)}}}
@@ -257,9 +253,9 @@ function sync(t,dt){rollBelts(dt);for(const k in inst)if(k!='shard'&&k!='spark')
   p.rx+=p.sx*dt;p.ry+=p.sy*dt;const k=Math.min(1,p.life/0.35)*p.size;_c.set(p.col);add('shard',p.x,p.y,p.z,p.rx,p.ry,0,k,k,k,_c)}
  // little stars of light that wink on the charms now and then
  const sp=inst.spark;sp.count=0;
- if(tl.spark&&Math.random()<dt*6&&sparks.length<tl.spark){const list=opts.tiles().filter(o=>o&&o.t>=0);const o=list[Math.floor(Math.random()*list.length)];const s=o&&st.get(o.el);
+ if(tl.spark&&Math.random()<dt*14&&sparks.length<tl.spark){const list=opts.tiles().filter(o=>o&&o.t>=0);const o=list[Math.floor(Math.random()*list.length)];const s=o&&st.get(o.el);
   if(s&&s.lx!=null&&!s.gone)sparks.push({x:s.lx+(Math.random()-.5)*0.4,y:s.ly+(Math.random()-.2)*0.35,z:s.lz+0.38,life:0.55,max:0.55,r:Math.random()*3})}
- for(let i=sparks.length-1;i>=0;i--){const p=sparks[i];p.life-=dt;if(p.life<=0){sparks.splice(i,1);continue}const k=Math.sin(Math.PI*(1-p.life/p.max))*(p.big?0.34:0.32);add('spark',p.x,p.y,p.z,0,0,p.r+t,k,k,k)}
+ for(let i=sparks.length-1;i>=0;i--){const p=sparks[i];p.life-=dt;if(p.life<=0){sparks.splice(i,1);continue}const k=Math.sin(Math.PI*(1-p.life/p.max))*(p.big==2?0.66:p.big?0.34:0.32);add('spark',p.x,p.y,p.z,0,0,p.r+t,k,k,k)}
  for(const k in inst){const m=inst[k];m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}}
 
 function shatter(s,o){if(s.lx==null)return;const big=o.s>0&&o.s<5,n=Math.round(TIERS[tier].shards*(big?1.8:1)),col=colOf(o);
