@@ -1,0 +1,137 @@
+/* Treasures of the Nile: the 3D look of the puzzle board.
+   Everything here is theme art: gem shapes, materials, obstacles, the tray, the light.
+   The engine (engine/board3d.js) does the drawing and motion and never names an Egyptian thing,
+   so a new theme pack only has to provide another file shaped like this one.
+
+   Units: one board cell = 1. x runs right, y runs up the board, z comes up out of the board toward the player.
+   Each builder gets `k`, the engine's kit: THREE, merge(), part(), canvasTex(), noiseTex(). */
+(function(){
+const THEME3D={
+ name:'nile',
+ // the low desert sun: a warm key light from the upper left, a cool sky fill, warm bounce from the sand
+ light:{key:0xffd29a,keyI:2.6,keyDir:[-0.55,0.75,1.0],sky:0xbfd6ff,ground:0x9a6a32,hemiI:0.75,exposure:1.05,
+  env:{top:0xfff4dc,horizon:0xffb45e,bottom:0x2a1a0c,sun:0xfff0c8,panels:0xffe2b0},flash:0xffe6a8},
+ tilt:20,           // degrees the board leans away from the player
+ sandH:[0,0.07,0.11,0.15],
+ sandCol:[0,0xd9a24e,0xa8691f,0x7a4512],
+ gemColors:[0x5aa0ff,0xffd54a,0xff7ab8,0xffb347,0xff5a4a,0x5fe39a],
+ specialGlow:{1:0xffe7a0,2:0xffe7a0,3:0xd8c8ff,4:0xff6a1a,6:0xffe58a},
+
+ materials(k){const T=k.THREE;
+  const gem=(c,o={})=>new T.MeshPhysicalMaterial(Object.assign({color:c,metalness:0.05,roughness:0.07,clearcoat:1,clearcoatRoughness:0.04,
+   flatShading:true,envMapIntensity:1.7,specularIntensity:1,ior:1.9,emissive:new T.Color(c).multiplyScalar(0.10)},o));
+  const sandTex=k.noiseTex(128,[0xe7c27a,0xc99a52,0xf3dca6],0.5),stoneTex=k.noiseTex(128,[0xd9b77e,0xbf9758,0xead2a0],0.35),
+   marbleTex=k.canvasTex(256,256,(x,w,h)=>{x.fillStyle='#f3f0ea';x.fillRect(0,0,w,h);x.strokeStyle='rgba(120,120,140,.35)';x.lineWidth=2;
+    for(let i=0;i<7;i++){x.beginPath();let px=Math.random()*w,py=0;x.moveTo(px,py);while(py<h){px+=(Math.random()-.5)*40;py+=20;x.lineTo(px,py)}x.stroke()}}),
+   linenTex=k.canvasTex(64,64,(x,w,h)=>{x.fillStyle='#efe2c2';x.fillRect(0,0,w,h);x.strokeStyle='rgba(107,85,48,.35)';for(let i=0;i<w;i+=4){x.beginPath();x.moveTo(i,0);x.lineTo(i,h);x.stroke()}});
+  return{
+   lapis:gem(0x2f6fe0,{flatShading:false,roughness:0.12}),
+   gold:new T.MeshStandardMaterial({color:0xffc63a,metalness:1,roughness:0.2,envMapIntensity:1.5}),
+   goldFlat:new T.MeshStandardMaterial({color:0xffc63a,metalness:1,roughness:0.18,flatShading:true,envMapIntensity:1.6}),
+   ankhBead:gem(0x2f8fff),
+   pink:gem(0xff6fae,{flatShading:false,roughness:0.15,clearcoat:1,sheen:0.6,sheenColor:new T.Color(0xffd0e6)}),
+   pinkHi:gem(0xffc4dc,{flatShading:false,roughness:0.2}),
+   leaf:gem(0x2fae55,{flatShading:false,roughness:0.3}),
+   amber:gem(0xff9a2a,{metalness:0.25,roughness:0.12}),
+   ruby:gem(0xff2438),
+   emerald:gem(0x18c868),
+   // the rainbow orb: swirling bands of every charm colour under a pearly coat
+   pearl:new T.MeshPhysicalMaterial({color:0xffffff,map:k.canvasTex(256,128,(x,w,h)=>{const c=['#5aa0ff','#ffd54a','#ff7ab8','#ffb347','#ff5a4a','#5fe39a','#5aa0ff'],g=x.createLinearGradient(0,0,w,0);
+     c.forEach((v,i)=>g.addColorStop(i/(c.length-1),v));x.fillStyle=g;x.fillRect(0,0,w,h);x.globalCompositeOperation='lighter';
+     for(let i=0;i<9;i++){x.strokeStyle='rgba(255,255,255,.35)';x.lineWidth=6;x.beginPath();x.moveTo(0,i*16);x.bezierCurveTo(w*.3,i*16+40,w*.6,i*16-40,w,i*16);x.stroke()}}),
+    metalness:0.1,roughness:0.08,clearcoat:1,iridescence:1,iridescenceIOR:1.4,iridescenceThicknessRange:[250,650],envMapIntensity:1.6,emissive:0xffffff,emissiveIntensity:0.18}),
+   sandstone:new T.MeshStandardMaterial({color:0xe2bf82,map:stoneTex,roughness:0.85,bumpMap:stoneTex,bumpScale:2}),
+   stoneDark:new T.MeshStandardMaterial({color:0xb88c55,map:stoneTex,roughness:0.9,bumpMap:stoneTex,bumpScale:3}),
+   marble:new T.MeshPhysicalMaterial({color:0xffffff,map:marbleTex,roughness:0.18,clearcoat:0.8,envMapIntensity:1.1}),
+   marbleCrack:new T.MeshPhysicalMaterial({color:0xd8d4cc,map:marbleTex,roughness:0.35,clearcoat:0.4}),
+   sand:new T.MeshStandardMaterial({color:0xffffff,map:sandTex,roughness:1,bumpMap:sandTex,bumpScale:4}),
+   linen:new T.MeshStandardMaterial({color:0xf2e6c8,map:linenTex,roughness:0.9}),
+   feather:new T.MeshStandardMaterial({color:0xfffaf0,roughness:0.6,emissive:0x3a3020,side:T.DoubleSide}),
+   faience:gem(0x22b5b0,{flatShading:false,roughness:0.2})}},
+
+ /* the six charms, one merged model each; returns {geo, mats:[...]} where each part says which material it uses */
+ gems(k,M){const T=k.THREE,P=k.part;
+  const scarab=k.merge([
+   P(new T.SphereGeometry(0.3,24,16),1,[0,-0.03,0.16],[0,0,0],[0.92,1.1,0.62]),
+   P(new T.SphereGeometry(0.13,16,10),1,[0,0.31,0.12],[0,0,0],[1.15,0.7,0.7]),
+   P(new T.BoxGeometry(0.03,0.58,0.06),0,[0,-0.04,0.34]),
+   P(new T.SphereGeometry(0.075,12,8),0,[0,0.26,0.2]),
+   ...[-1,1].flatMap(s=>[[0.16,0.38],[0.0,0.42],[-0.17,0.36]].map(([y,a])=>P(new T.BoxGeometry(0.2,0.035,0.035),0,[s*0.31,y,0.08],[0,0,s*a]))),
+   ...[-1,1].map(s=>P(new T.BoxGeometry(0.03,0.14,0.03),0,[s*0.06,0.45,0.1],[0,0,-s*0.5]))],
+   [M.gold,M.lapis]);
+  const loop=new T.TorusGeometry(0.13,0.055,12,28);
+  const ankh=k.merge([
+   P(loop,0,[0,0.2,0.1],[0,0,0],[0.95,1.3,1]),
+   P(new T.BoxGeometry(0.5,0.11,0.11),0,[0,0.0,0.1]),
+   P(new T.CylinderGeometry(0.05,0.085,0.4,10),0,[0,-0.24,0.1]),
+   P(new T.IcosahedronGeometry(0.07,1),1,[0,0.0,0.17])],
+   [M.goldFlat,M.ankhBead]);
+  const petal=(a,len,w,z,m)=>P(new T.SphereGeometry(1,16,10),m,[Math.sin(a)*len*0.75,-0.12+Math.cos(a)*len*0.75,z],[0,0,-a],[w,len,0.07]);
+  const lotus=k.merge([
+   petal(0,0.36,0.12,0.16,0),petal(-0.55,0.32,0.11,0.13,0),petal(0.55,0.32,0.11,0.13,0),petal(-1.05,0.27,0.1,0.1,0),petal(1.05,0.27,0.1,0.1,0),
+   petal(-0.28,0.26,0.07,0.2,1),petal(0.28,0.26,0.07,0.2,1),
+   P(new T.SphereGeometry(1,14,8),2,[0,-0.34,0.06],[0,0,0],[0.3,0.07,0.07]),
+   P(new T.SphereGeometry(0.06,10,8),0,[0,-0.14,0.17])],
+   [M.pink,M.pinkHi,M.leaf]);
+  // standing up the board like the picture of a pyramid, a corner toward the player so two sides catch different light
+  const pyr=new T.ConeGeometry(0.42,0.62,4,1);pyr.rotateY(Math.PI/4);pyr.scale(1,1,0.75);pyr.translate(0,-0.02,0.3);
+  const cap=new T.ConeGeometry(0.105,0.155,4,1);cap.rotateY(Math.PI/4);cap.scale(1,1,0.75);cap.translate(0,0.21,0.3);
+  const pyramid=k.merge([P(pyr,0),P(cap,1)],[M.amber,M.goldFlat]);
+  // a round brilliant: crown and pavilion turned on a lathe, ten facets round
+  const brill=new T.LatheGeometry([[0,0.02],[0.2,0.05],[0.27,0.17],[0.18,0.27],[0,0.28]].map(([x,y])=>new T.Vector2(x,y)),10);brill.rotateX(Math.PI/2);
+  const sun=k.merge([P(brill,0),P(new T.TorusGeometry(0.27,0.035,8,30),1,[0,0,0.16]),
+   ...Array.from({length:8},(_,i)=>{const a=i*Math.PI/4,c=new T.ConeGeometry(0.06,0.14,4);return P(c,1,[Math.sin(a)*0.36,Math.cos(a)*0.36,0.14],[0,0,-a])})],
+   [M.ruby,M.gold]);
+  const emer=new T.LatheGeometry([[0,0.02],[0.3,0.06],[0.36,0.13],[0.36,0.18],[0.25,0.3],[0,0.31]].map(([x,y])=>new T.Vector2(x,y)),6);emer.rotateX(Math.PI/2);
+  const emerald=k.merge([P(emer,0)],[M.emerald]);
+  return[scarab,ankh,lotus,pyramid,sun,emerald]},
+
+ // the rainbow orb (colour bomb)
+ orb(k,M){const T=k.THREE,P=k.part;return k.merge([P(new T.SphereGeometry(0.3,32,20),0,[0,0,0.3]),P(new T.TorusGeometry(0.31,0.03,8,40),1,[0,0,0.3],[1.2,0,0]),
+  P(new T.TorusGeometry(0.31,0.03,8,40),1,[0,0,0.3],[1.2,0,Math.PI/2])],[M.pearl,M.gold])},
+
+ /* obstacles that sit in a slot instead of a charm */
+ obstacles(k,M){const T=k.THREE,P=k.part;
+  const block=(w,h,r,bev)=>{const s=new T.Shape(),a=w/2;s.moveTo(-a+r,-a);s.lineTo(a-r,-a);s.quadraticCurveTo(a,-a,a,-a+r);s.lineTo(a,a-r);s.quadraticCurveTo(a,a,a-r,a);
+   s.lineTo(-a+r,a);s.quadraticCurveTo(-a,a,-a,a-r);s.lineTo(-a,-a+r);s.quadraticCurveTo(-a,-a,-a+r,-a);
+   const g=new T.ExtrudeGeometry(s,{depth:h,bevelEnabled:true,bevelThickness:bev,bevelSize:bev,bevelSegments:2,curveSegments:4});return g};
+  const glyph=(g,m)=>[P(new T.BoxGeometry(0.34,0.04,0.03),m,[0,0.12,0.42]),P(new T.TorusGeometry(0.09,0.025,6,16),m,[0,-0.06,0.42]),P(new T.BoxGeometry(0.04,0.2,0.03),m,[-0.2,-0.06,0.42])];
+  return{
+   stone1:k.merge([P(block(0.74,0.36,0.08,0.05),0),...glyph(0,1)],[M.sandstone,M.stoneDark]),
+   stone2:k.merge([P(block(0.74,0.36,0.08,0.05),0),...glyph(0,1),P(new T.BoxGeometry(0.66,0.05,0.03),1,[0,-0.27,0.42])],[M.stoneDark,M.sandstone]),
+   marble1:k.merge([P(block(0.74,0.34,0.12,0.06),0)],[M.marbleCrack]),
+   marble2:k.merge([P(block(0.74,0.34,0.12,0.06),0),P(new T.BoxGeometry(0.5,0.05,0.03),1,[0,0,0.41])],[M.marble,M.gold]),
+   // a small pharaoh head on a plinth
+   bust:k.merge([P(block(0.6,0.12,0.06,0.03),0),P(new T.CylinderGeometry(0.14,0.18,0.12,16),1,[0,0,0.26],[Math.PI/2,0,0]),
+    P(new T.SphereGeometry(0.17,20,14),1,[0,0.02,0.4],[0,0,0],[1,1,0.95]),
+    P(new T.CylinderGeometry(0.2,0.3,0.36,4,1,true),2,[0,0.04,0.38],[Math.PI/2,Math.PI/4,0],[1,1,0.7]),
+    P(new T.BoxGeometry(0.06,0.2,0.05),1,[0,-0.2,0.38])],[M.sandstone,M.gold,M.lapis]),
+   // the feather of truth
+   feather:k.merge([P(new T.SphereGeometry(1,18,10),0,[0,0.02,0.2],[0,0,0.25],[0.13,0.36,0.035]),P(new T.CylinderGeometry(0.014,0.02,0.7,6),1,[0.03,0,0.23],[0,0,0.25])],[M.feather,M.gold]),
+   // linen bands wrapped round a charm
+   wrap:k.merge([P(new T.BoxGeometry(0.98,0.14,0.07),0,[0,0.1,0.42],[0,0,0.62]),P(new T.BoxGeometry(0.98,0.14,0.07),0,[0,-0.1,0.44],[0,0,-0.62]),
+    P(new T.SphereGeometry(0.08,10,8),0,[0,0,0.48])],[M.linen]),
+   sand:k.merge([P(block(0.86,0.02,0.16,0.05),0,[0,0,0.05])],[M.sand])/* spans z 0..0.12; the engine stretches it to each sand depth */}},
+
+ /* the tray: sandstone slab, raised carved rim painted with the band of colours, gold-rimmed medallions at the corners */
+ tray(k){const T=k.THREE;
+  const band=['#1d4f9a','#e9b949','#2aa198','#e9b949','#b8401f','#e9b949'];
+  const rimTex=k.canvasTex(512,64,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#f1d79e');g.addColorStop(1,'#c59a5a');x.fillStyle=g;x.fillRect(0,0,w,h);
+   for(let i=0;i<w;i+=36)band.forEach((c,j)=>{x.fillStyle=c;x.fillRect(i+j*6,h*0.3,6,h*0.4)});
+   x.fillStyle='rgba(90,52,8,.7)';x.fillRect(0,h*0.26,w,3);x.fillRect(0,h*0.72,w,3)},{repeatX:2});
+  const stone=k.noiseTex(256,[0xe8cc92,0xcfa866,0xf4e0b0,0xbf9450],0.45);stone.repeat.set(3,3);
+  const medal=k.canvasTex(128,128,(x,w)=>{x.fillStyle='#1d4f9a';x.beginPath();x.arc(w/2,w/2,w/2,0,7);x.fill();x.fillStyle='#e9b949';x.beginPath();x.ellipse(w/2,w/2,w*0.2,w*0.26,0,0,7);x.fill();
+   x.fillStyle='#b8401f';x.beginPath();x.arc(w/2,w*0.26,w*0.1,0,7);x.fill();x.strokeStyle='#e9b949';x.lineWidth=6;x.beginPath();x.moveTo(w*0.18,w*0.5);x.lineTo(w*0.32,w*0.5);x.moveTo(w*0.68,w*0.5);x.lineTo(w*0.82,w*0.5);x.stroke()});
+  return{
+   slab:new T.MeshStandardMaterial({color:0xffffff,map:stone,roughness:0.85,bumpMap:stone,bumpScale:3}),
+   rim:new T.MeshStandardMaterial({color:0xffffff,map:rimTex,roughness:0.6,metalness:0.05}),
+   rimSide:new T.MeshStandardMaterial({color:0xd8b375,map:stone,roughness:0.85,bumpMap:stone,bumpScale:3}),
+   ridge:new T.MeshStandardMaterial({color:0xe0bd7e,map:stone,roughness:0.7}),
+   stud:new T.MeshStandardMaterial({color:0xffc63a,metalness:1,roughness:0.25}),
+   floorA:'#14388a',floorB:'#1b46a2',floorEdge:'#06163a',holeCol:'#d4b073',
+   medal:new T.MeshStandardMaterial({map:medal,metalness:0.3,roughness:0.35}),
+   medalRim:new T.MeshStandardMaterial({color:0xffc63a,metalness:1,roughness:0.22}),
+   rimW:0.5,rimH:0.3,medalR:0.36}}
+};
+window.THEME3D=THEME3D;
+})();

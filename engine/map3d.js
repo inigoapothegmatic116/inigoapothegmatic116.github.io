@@ -1,0 +1,403 @@
+/* Match-three engine: the 3D journey map.
+   One long landscape: a winding path of level markers over hills and valleys, a river it crosses on bridges,
+   regions with their own ground, light and time of day, a gate at the end of each chapter, and a token that
+   travels the path. The camera follows the path; swipe or scroll to travel, pinch or ctrl+scroll to zoom.
+   The look (regions, scenery, models) comes from the theme pack in window.THEME_MAP. Buttons for levels, baskets
+   and the like stay ordinary page elements that the engine pins to their 3D spots, so the game handles clicks. */
+(function(){
+'use strict';
+const T=window.THREE,TM=window.THEME_MAP;
+const M3={on:false};window.Map3D=M3;
+if(!T||!TM)return;
+
+/* ---------- small maths ---------- */
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t,sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+function hash(x,z){const h=Math.sin(x*127.1+z*311.7)*43758.5453;return h-Math.floor(h)}
+function vnoise(x,z){const xi=Math.floor(x),zi=Math.floor(z),xf=x-xi,zf=z-zi,u=xf*xf*(3-2*xf),v=zf*zf*(3-2*zf);
+ const a=hash(xi,zi),b=hash(xi+1,zi),c=hash(xi,zi+1),d=hash(xi+1,zi+1);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
+const fbm=(x,z)=>(vnoise(x,z)*0.5+vnoise(x*2.1+3,z*2.1)*0.25+vnoise(x*4.3,z*4.3+7)*0.125)/0.875;
+function rng(seed){let s=seed*9301+49297;return()=>{s=(s*16807)%2147483647;return s/2147483647}}
+
+/* ---------- the journey's shape. u runs forward along the world (world z = -u) ---------- */
+const NL=200,D=13,L0=24,PER=25,AREAS=8;
+// the trail's swings (THEME_MAP.trail: sizes, lengths and offsets of a few overlapping waves); bigger swings make it wander
+const TRL=(window.THEME_MAP&&THEME_MAP.trail)||{a:[34,16],p:[47,19],o:[0,1.3]};
+const pathX=u=>{let x=0;for(let k=0;k<TRL.a.length;k++)x+=TRL.a[k]*Math.sin(u/TRL.p[k]+TRL.o[k]);return x};
+const pathDX=u=>{let d=0;for(let k=0;k<TRL.a.length;k++)d+=TRL.a[k]/TRL.p[k]*Math.cos(u/TRL.p[k]+TRL.o[k]);return d};
+// how far a point is from the trail: measured across it, and checked against the bends just before and after
+// (looked up in a table of the trail every half step, which is much quicker than working it out each time)
+const PXT0=-400,PXN=7200,PXT=new Float32Array(PXN),PDT=new Float32Array(PXN);for(let i=0;i<PXN;i++){const u=PXT0+i*0.5;PXT[i]=pathX(u);PDT[i]=1/Math.sqrt(1+pathDX(u)**2)}
+const pxF=u=>{const f=(u-PXT0)*2,i=f|0;if(i<0||i>=PXN-1)return pathX(u);const t=f-i;return PXT[i]+(PXT[i+1]-PXT[i])*t};
+function pathD(x,u){const f=(u-PXT0)*2,i=f|0;const inT=i>=0&&i<PXN-1;let d=Math.abs(x-(inT?pxF(u):pathX(u)))*(inT?PDT[i]:1/Math.sqrt(1+pathDX(u)**2));
+ if(d<2)return d;for(let k=-20;k<=20;k+=4){if(!k)continue;const dx=x-pxF(u+k);const e=dx*dx+k*k;if(e<d*d)d=Math.sqrt(e)}return d}
+const riverX=u=>85*Math.sin(u/300+0.7)-5;
+// the path sampled finely, with distance travelled along it
+const PS=[];{let L=0,pu=-60,px=pathX(-60);for(let u=-60;;u+=0.5){const x=pathX(u);if(PS.length)L+=Math.hypot(x-px,u-pu);PS.push({u,x,L});pu=u;px=x;if(L>L0+(NL+6)*D)break}}
+function atL(L){let lo=0,hi=PS.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(PS[m].L<L)lo=m;else hi=m}const a=PS[lo],b=PS[hi],t=(L-a.L)/((b.L-a.L)||1);return{u:lerp(a.u,b.u,t),x:lerp(a.x,b.x,t)}}
+const levelL=i=>L0+i*D;
+const UB=[-80];for(let a=1;a<AREAS;a++)UB.push(atL(levelL(a*PER-0.5)).u);UB.push(atL(levelL(NL+4)).u+200);
+const areaOfU=u=>{let a=0;while(a<AREAS-1&&u>UB[a+1])a++;return a};
+
+/* ---------- regions blend into each other across chapter borders ---------- */
+const REG=TM.regions,AR=TM.areaRegion,_c1=new T.Color(),_c2=new T.Color();
+function regAt(u){const a=areaOfU(u),r0=REG[AR[a]];let r1=r0,t=0;
+ if(a<AREAS-1){const b=UB[a+1];t=sstep(b-45,b+45,u);r1=REG[AR[a+1]]}
+ if(a>0&&t===0){const b=UB[a];const t2=sstep(b-45,b+45,u);if(t2<1){return mixR(REG[AR[a-1]],r0,t2)}}
+ return t>0?mixR(r0,r1,t):r0}
+function mixR(a,b,t){if(a===b||t<=0)return a;if(t>=1)return b;const o={};for(const k of['base','hills','relief','dunes','mountains','riverW'])o[k]=lerp(a[k],b[k],t);o.a=a;o.b=b;o.t=t;return o}
+const pathY=u=>{const r=regAt(u);return r.base+r.hills*(0.55*Math.sin(u/63)+0.4*Math.sin(u/29+2))};
+const riverY=u=>{const r=regAt(u);return r.base-r.hills*0.95-3.5};
+const riverW=u=>regAt(u).riverW;
+function rawH(x,u){const r=regAt(u),dp=pathD(x,u);
+ let h=r.base+r.relief*(fbm(x*0.03,u*0.03)*2-1);
+ if(r.dunes)h+=r.dunes*Math.pow(Math.abs(Math.sin(x*0.045+u*0.018+2*vnoise(x*0.01,u*0.01))),2);
+ h+=r.mountains*sstep(40,150,dp)*(0.45+0.9*fbm(x*0.015+5,u*0.015));
+ const w=r.riverW/2,dr=Math.abs(x-riverX(u));h=lerp(riverY(u)+2.2,h,sstep(w,w+38,dr));return h}
+const TV=window.THEME_VILLAGE;
+// the village terrace: on the far bank of the river from the path, a little way along the journey
+const VC=TV?(()=>{const u=atL(levelL(TV.level)).u,side=Math.sign(riverX(u)-pathX(u))||1,x=riverX(u)+side*(riverW(u)/2+TV.fromRiver);return{x,u,side,R:TV.radius,y:riverY(u)+TV.height}})():null;
+function groundH(x,u){const dp=pathD(x,u),w=riverW(u)/2,dr=Math.abs(x-riverX(u));
+ let h=lerp(pathY(u),rawH(x,u),sstep(6,20,dp));
+ // only on the village's own bank, so the path on the far side keeps its ground
+ if(VC&&(x-riverX(u))*VC.side>0){const dv=Math.hypot(x-VC.x,u-VC.u);if(dv<VC.R+40)h=lerp(VC.y,h,sstep(VC.R,VC.R+40,dv))}
+ return lerp(riverY(u)-2.6,h,sstep(w-2,w+6,dr))}
+M3.groundH=groundH;
+
+/* ---------- renderer and scene ---------- */
+let R,scene,cam,sun,hemi,sky,opts,tier=2,W=0,H=0,raf=0,lastT=0,KIT;
+let want=0,terrain=[],built=-1,markers=null,caps=null,beam=null,token=null,overlayItems=[],front=0,unlocked=1,best=[];
+let cs=0,csMax=24,zoom=1,lat=0,flying=0,tokenAt=0,hopping=false,areaShown=-1;
+const instTypes={},boats=[],birds=[],clouds=[],sparks=[];let SURF=null,terrainMat=null,fogBank=null,waterMat=null,swayMats=[],timeU={value:0};
+function pickTier(){const mob=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent),cores=navigator.hardwareConcurrency||4,mem=navigator.deviceMemory||4;return mob&&(cores<=4||mem<=2)?0:mob||cores<=4?1:2}
+
+M3.init=function(o){opts=o;KIT=window.Board3D&&window.Board3D.kit;if(!KIT)return false;
+ try{R=new T.WebGLRenderer({canvas:o.canvas,antialias:true,powerPreference:'high-performance'})}catch(e){console.warn('3D map off:',e.message);return false}
+ const QY=window.Quality3D;tier=QY?QY.tier:pickTier();R.outputColorSpace=T.SRGBColorSpace;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.05;
+ R.shadowMap.enabled=tier>0;R.shadowMap.type=T.PCFShadowMap;
+ scene=new T.Scene();scene.fog=new T.Fog(0xffffff,100,500);
+ cam=new T.PerspectiveCamera(42,1,1,2400);
+ hemi=new T.HemisphereLight(0xffffff,0x886644,0.9);scene.add(hemi);
+ sun=new T.DirectionalLight(0xffffff,2.4);scene.add(sun,sun.target);
+ {sun.castShadow=tier>0;const s=tier>1?2048:1024;sun.shadow.mapSize.set(s,s);const c=sun.shadow.camera;c.left=-110;c.right=110;c.top=110;c.bottom=-110;c.near=10;c.far=600;sun.shadow.bias=-0.0006;sun.shadow.normalBias=0.4}
+ // surface textures from the theme (smaller on slow devices)
+ const DT=window.Detail3D;KIT.D=DT||null;
+ if(DT&&TM.surfaces){const t0=performance.now();SURF=TM.surfaces(DT,tier>1?512:256);KIT.surf=SURF;M3.texMs=Math.round(performance.now()-t0)}
+ buildSky();buildEnv();buildWater();buildPath();buildMarkers();buildToken();buildLife();
+ M3.on=true;new ResizeObserver(resize).observe(o.view);resize();input();
+ if(QY)QY.on(applyTier);kick();return true};
+
+function resize(){W=opts.view.clientWidth;H=opts.view.clientHeight;if(!W||!H)return;R.setPixelRatio(window.Quality3D?Quality3D.dpr():Math.min(devicePixelRatio||1,tier>1?2:tier?1.5:1));R.setSize(W,H,false);cam.aspect=W/H;
+ cam.fov=W/H<0.8?52:42;cam.updateProjectionMatrix();kick()}
+
+/* ---------- sky dome with a gradient that changes region by region ---------- */
+function buildSky(){sky=new T.Mesh(new T.SphereGeometry(2000,32,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,
+ uniforms:{top:{value:new T.Color()},hor:{value:new T.Color()}},
+ vertexShader:'varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'uniform vec3 top;uniform vec3 hor;varying vec3 vP;void main(){float k=pow(clamp(vP.y,0.,1.),.55);gl_FragColor=vec4(mix(hor,top,k),1.);\n#include <colorspace_fragment>\n}'}));
+ sky.renderOrder=-1;scene.add(sky)}
+
+function buildEnv(){const s=new T.Scene(),g=new T.SphereGeometry(10,24,12),col=[],c=new T.Color(),top=new T.Color(0x9cc8ff),hor=new T.Color(0xffe2b0),bot=new T.Color(0x6a5030),p=g.attributes.position;
+ for(let i=0;i<p.count;i++){const y=p.getY(i)/10;if(y>0)c.copy(hor).lerp(top,Math.pow(y,0.6));else c.copy(hor).lerp(bot,Math.min(1,-y*3));col.push(c.r,c.g,c.b)}
+ g.setAttribute('color',new T.Float32BufferAttribute(col,3));s.add(new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.BackSide})));
+ const sunM=new T.Mesh(new T.SphereGeometry(1.2,10,8),new T.MeshBasicMaterial({color:new T.Color(0xfff0c8).multiplyScalar(5)}));sunM.position.set(-5,6,3);s.add(sunM);
+ const pm=new T.PMREMGenerator(R);scene.environment=pm.fromScene(s,0.04).texture;pm.dispose()}
+
+/* ---------- the river: one long ribbon of moving water ---------- */
+function buildWater(){const pos=[],uv=[],idx=[];let n=0;
+ const ed=[];for(let u=UB[0];u<=UB[AREAS];u+=3){const x=riverX(u),w=riverW(u)/2+3,y=riverY(u);pos.push(x-w,y,-u,x,y,-u,x+w,y,-u);uv.push(0,u/30,0.5,u/30,1,u/30);ed.push(1,0,1);if(n)idx.push(n*3-3,n*3-2,n*3,n*3-2,n*3+1,n*3,n*3-2,n*3-1,n*3+1,n*3-1,n*3+2,n*3+1);n++}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('edge',new T.Float32BufferAttribute(ed,1));g.setIndex(idx);g.computeVertexNormals();
+ const tex=SURF?null:KIT.canvasTex(128,256,(x,w,h)=>{x.fillStyle='#2f86c9';x.fillRect(0,0,w,h);for(let i=0;i<60;i++){x.strokeStyle=`rgba(230,246,255,${0.08+Math.random()*0.25})`;x.lineWidth=1+Math.random()*2;
+  const y=Math.random()*h,xx=Math.random()*w;x.beginPath();x.moveTo(xx-12,y);x.quadraticCurveTo(xx,y-4,xx+12,y);x.stroke()}},{repeatX:1,repeatY:1});
+ waterMat=SURF?KIT.D.water(new T.MeshStandardMaterial({color:0xffffff,roughness:0.05,metalness:0.1,transparent:true,opacity:0.94,envMapIntensity:1.3}),{normal:SURF.water,scale:0.05,deep:TM.river.deep,shallow:TM.river.color})
+  :new T.MeshStandardMaterial({color:0xffffff,map:tex,roughness:0.12,metalness:0.25,transparent:true,opacity:0.93});
+ const m=new T.Mesh(g,waterMat);m.receiveShadow=true;scene.add(m)}
+
+/* ---------- the path: a paved ribbon, with stone bridges where it crosses the river ---------- */
+function buildPath(){const C=TM.path,pos=[],uv=[],idx=[];let n=0;const half=2.4;
+ const tex=KIT.canvasTex(128,256,(x,w,h)=>{x.fillStyle=C.color;x.fillRect(0,0,w,h);x.strokeStyle='rgba(120,80,30,.35)';x.lineWidth=2;
+  for(let r=0;r<8;r++){const y=r*h/8;x.beginPath();x.moveTo(0,y);x.lineTo(w,y);x.stroke();for(let c=0;c<3;c++){const xx=((c+(r%2)*0.5)/3)*w;x.beginPath();x.moveTo(xx,y);x.lineTo(xx,y+h/8);x.stroke()}}
+  x.fillStyle=C.edge;x.fillRect(0,0,10,h);x.fillRect(w-10,0,10,h)},{repeatX:1,repeatY:1});
+ const span=[];
+ for(let L=0;L<=levelL(NL+3);L+=1.2){const p=atL(L),q=atL(L+0.6),dx=q.x-p.x,du=q.u-p.u,len=Math.hypot(dx,du)||1,nx=-du/len,nu=dx/len;
+  const y=pathY(p.u)+0.18,w=riverW(p.u)/2,dr=Math.abs(p.x-riverX(p.u));
+  pos.push(p.x+nx*half,y,-(p.u+nu*half),p.x-nx*half,y,-(p.u-nu*half));uv.push(0,L/8,1,L/8);if(n)idx.push(n*2-2,n*2-1,n*2,n*2-1,n*2+1,n*2);n++;
+  if(dr<w+3)span.push({x:p.x,u:p.u,y,rot:Math.atan2(dx,-du)})}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
+ const m=new T.Mesh(g,new T.MeshStandardMaterial({map:tex,roughness:0.85,polygonOffset:true,polygonOffsetFactor:-2}));m.receiveShadow=true;scene.add(m);
+ // bridges: a deck with low walls every step of the crossing, and piers down into the water
+ const md=TM.models(KIT);M3.models=md;
+ const deck=inst(md.bridge,Math.max(1,span.length),true),pier=inst(md.pier,Math.max(1,Math.ceil(span.length/4)),true);
+ span.forEach((s,i)=>{put(deck,i,s.x,s.y-0.45,-s.u,s.rot,1);if(i%4==0){const h=s.y-riverY(s.u)+2;put(pier,i/4,s.x,s.y-0.9-h/2,-s.u,s.rot,1,[1,h,1])}});
+ deck.count=span.length;pier.count=Math.ceil(span.length/4)}
+
+/* ---------- instancing helpers ---------- */
+const _m=new T.Matrix4(),_q=new T.Quaternion(),_e=new T.Euler(),_v=new T.Vector3(),_s=new T.Vector3();
+function inst(model,cap,shadow){const m=new T.InstancedMesh(model.geo,model.mats.length==1?model.mats[0]:model.mats,cap);m.userData.cs=!!shadow;m.castShadow=!!shadow&&tier>0;m.receiveShadow=true;m.count=0;scene.add(m);return m}
+function put(m,i,x,y,z,ry,s=1,sv){_q.setFromEuler(_e.set(0,ry||0,0));m.setMatrixAt(i,_m.compose(_v.set(x,y,z),_q,sv?_s.set(sv[0]*s,sv[1]*s,sv[2]*s):_s.set(s,s,s)));m.instanceMatrix.needsUpdate=true}
+
+/* ---------- level markers and the token ---------- */
+function markerPos(i){const p=atL(levelL(i));return new T.Vector3(p.x,pathY(p.u)+0.1,-p.u)}
+// how far to the side of a level stop to put something, so that it stands on dry ground and not on the trail
+function sideFor(i,side){const q=markerPos(i),d=dirAt(i)+Math.PI/2;
+ for(const pass of[0,1])for(const k of[1,-1,1.5,-1.5,2.2,-2.2,3,-3,4,-4]){const sd=side*k,x=q.x+Math.sin(d)*sd,u=-(q.z+Math.cos(d)*sd);
+  if(Math.abs(x-riverX(u))>riverW(u)/2+4&&(pass||pathD(x,u)>Math.min(Math.abs(side)*0.75,6)))return sd}   // second try: any dry ground
+ return side}
+// a dry spot near a level stop, off the trail: to the side first, then all around it
+function spotNear(i,side){const q=markerPos(i),d0=dirAt(i)+Math.PI/2,base=side<0?d0+Math.PI:d0,r0=Math.abs(side);
+ for(const pass of[0,1])for(const rk of[1,1.5,2.2,3])for(const da of[0,0.5,-0.5,1,-1,Math.PI,Math.PI+0.5,Math.PI-0.5,1.57,-1.57]){const a=base+da,r=r0*rk,x=q.x+Math.sin(a)*r,z=q.z+Math.cos(a)*r,u=-z;
+  if(Math.abs(x-riverX(u))>riverW(u)/2+4&&(pass||pathD(x,u)>Math.min(r0*0.75,6)))return[x,z]}
+ return[q.x+Math.sin(base)*r0,q.z+Math.cos(base)*r0]}
+M3.markerPos=markerPos;
+function dirAt(i){const a=atL(levelL(i)-1),b=atL(levelL(i)+1);return Math.atan2(b.x-a.x,-(b.u-a.u))}
+function buildMarkers(){const md=M3.models;markers=inst(md.markerBase,NL,true);caps=inst(md.markerCap,NL,true);
+ caps.setColorAt(0,new T.Color());
+ for(let i=0;i<NL;i++){const p=markerPos(i);put(markers,i,p.x,p.y,p.z,0);put(caps,i,p.x,p.y,p.z,0)}
+ beam=new T.Mesh(new T.CylinderGeometry(1.3,1.6,14,24,1,true),new T.MeshBasicMaterial({color:TM.markers.glow,transparent:true,opacity:0.25,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,toneMapped:false}));
+ scene.add(beam);
+ // the village on its hill, and the gates between chapters
+ const v=M3.villageSpot=VC?new T.Vector3(VC.x,VC.y,-VC.u):(()=>{const p=markerPos(3),side=riverX(-p.z)>p.x?1:-1,x=p.x+side*30,u=-p.z;return new T.Vector3(x,groundH(x,u)-1.5,p.z)})();
+ if(!VC){const vil=inst(md.village,1,true);put(vil,0,v.x,v.y,v.z,0.3);vil.count=1}
+ const fin=md[TM.finale||'finale'];if(fin){const L=levelL(NL+3),p=atL(L),q=atL(L-2),gt=inst(fin,1,true);put(gt,0,p.x,pathY(p.u)-0.5,-p.u,Math.atan2(p.x-q.x,-(p.u-q.u)),1);gt.count=1}
+ const gate=inst(md.gate,AREAS,true);for(let a=0;a<AREAS;a++){const L=levelL(a*PER+PER-0.5),p=atL(L),y=pathY(p.u);const b=atL(L+1),q=atL(L-1);
+  put(gate,a,p.x,y,-p.u,Math.atan2(b.x-q.x,-(b.u-q.u)),a==AREAS-1?2:1)}gate.count=AREAS}
+function buildToken(){token=new T.Mesh(M3.models.token.geo,M3.models.token.mats);token.scale.setScalar(1.7);token.castShadow=tier>0;scene.add(token)}
+function placeToken(i,lift=0,dir){const p=markerPos(Math.round(i));token.position.set(p.x,p.y+2.4+lift,p.z);token.rotation.y=dir!=null?dir:dirAt(Math.round(i))+Math.PI}
+
+/* ---------- terrain, built a chapter at a time as the player reaches it ---------- */
+function buildArea(a){const r=rng(a*97+13),md=M3.models,u0=UB[a]-20,u1=UB[a+1]+20,step=tier?3:4,xs=-240,xe=240;
+ const nx=Math.round((xe-xs)/step)+1,nu=Math.round((u1-u0)/step)+1,pos=new Float32Array(nx*nu*3),col=new Float32Array(nx*nu*3),spl=new Float32Array(nx*nu*4),idx=[];
+ const c=new T.Color(),tmp=new T.Color();
+ for(let j=0;j<nu;j++){const u=u0+j*step,rg=regAt(u),G=rg.a?null:rg.ground,py=pathY(u),ry=riverY(u),rx=riverX(u),w=rg.riverW/2,so=soilOf(rg);
+  for(let i=0;i<nx;i++){const x=xs+i*step,h=groundH(x,u),k=(j*nx+i)*3;pos[k]=x;pos[k+1]=h;pos[k+2]=-u;
+   const gc=G||blendGround(rg),dr=Math.abs(x-rx),sl=Math.abs(groundH(x+1.5,u)-groundH(x-1.5,u))/3+Math.abs(groundH(x,u+1.5)-groundH(x,u-1.5))/3;
+   c.set(gc.mid);if(h-py>18)c.lerp(tmp.set(gc.high),sstep(18,45,h-py));if(sl>0.55)c.lerp(tmp.set(gc.rock),sstep(0.55,1.2,sl));
+   if(h<ry+1.6)c.set(gc.bank);else if(dr<w+30)c.lerp(tmp.set(gc.low),1-sstep(w+4,w+30,dr));
+   const n=0.92+0.16*vnoise(x*0.2,u*0.2);col[k]=c.r*n;col[k+1]=c.g*n;col[k+2]=c.b*n;
+   // which ground layers show here: grass, sand, rock, mud
+   const W=_w.set(so.grass,Math.max(0,1-so.grass-so.rocky),so.rocky,0);
+   if(h-py>18)W.lerp(_w2.set(0,0.6,0.4,0),sstep(18,45,h-py));
+   if(dr<w+30)W.lerp(_w2.set(so.lowGrass,1-so.lowGrass,0,0.12),1-sstep(w+4,w+30,dr));
+   if(VC&&Math.hypot(x-VC.x,u-VC.u)<VC.R+10)W.lerp(_w2.set(0.3,0.7,0,0),0.8);
+   if(sl>0.5)W.lerp(_w2.set(0,0,1,0),sstep(0.5,1.1,sl));
+   if(h<ry+1.6)W.set(0.1,0.1,0,0.8);
+   const q=(j*nx+i)*4;spl[q]=W.x;spl[q+1]=W.y;spl[q+2]=W.z;spl[q+3]=W.w}}
+ for(let j=0;j<nu-1;j++)for(let i=0;i<nx-1;i++){const a0=j*nx+i;idx.push(a0,a0+1,a0+nx,a0+1,a0+nx+1,a0+nx)}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('color',new T.BufferAttribute(col,3));g.setAttribute('splat',new T.BufferAttribute(spl,4));g.setIndex(idx);g.computeVertexNormals();
+ const m=new T.Mesh(g,groundMat());m.receiveShadow=true;scene.add(m);terrain[a]=m;
+ // what stands in this chapter
+ const S=REG[AR[a]].scenery,vs=M3.villageSpot,list=[];
+ const okAt=(x,u,minPath,ok2)=>{const dp=pathD(x,u),dr=Math.abs(x-riverX(u)),w=riverW(u)/2;if(dp<minPath||dr<w+2&&!ok2)return false;
+  if(VC?((x-riverX(u))*VC.side>0&&Math.hypot(x-vs.x,-u-vs.z)<VC.R+12):Math.hypot(x-vs.x,-u-vs.z)<24)return false;return true};
+ // how each kind of scenery is placed comes from the theme (THEME_MAP.placement); anything not listed goes anywhere
+ const PL=TM.placement||{},kindOf=k=>PL[k]||'anywhere',TALL=TM.tall||{},SWAY=TM.sway||[];
+ for(const k in S){const kind=kindOf(k);let n=S[k];if(tier==0&&kind!=='far')n=Math.ceil(n*0.5);
+  for(let t=0;t<n*6&&n>0;t++){const u=lerp(UB[a],UB[a+1],r()),side=r()<0.5?-1:1;let x,ry=r()*6.28,s=0.8+r()*0.5,y;
+   if(kind=='reeds'){x=riverX(u)+side*(riverW(u)/2+0.5+r()*4);if(pathD(x,u)<8)continue}
+   else if(kind=='boat'){x=riverX(u)+(r()-0.5)*riverW(u)*0.4;boats.push({u,off:x-riverX(u),sp:side*(1.5+r()*1.5),ph:r()*6});n--;continue}
+   else if(kind=='riverside'){x=r()<0.6?riverX(u)+side*(riverW(u)/2+4+r()*30):-200+r()*400;if(!okAt(x,u,9))continue}
+   else if(kind=='far'){x=pathX(u)+side*(80+r()*90);if(!okAt(x,u,70))continue;s=0.7+r()*0.6;ry=0}
+   else if(kind=='roadside'||kind=='roadsideNear'){x=pathX(u)+side*(kind=='roadsideNear'?8:12+r()*8);if(!okAt(x,u,7))continue;ry=side>0?-Math.PI/2:Math.PI/2;s=kind=='roadsideNear'?1.1:1}
+   else if(kind=='lamp'){const i=Math.floor(r()*PER)+a*PER,p=markerPos(i);x=p.x+side*4.2;const uu=-p.z;y=pathY(uu);list.push([k,x,y,p.z,0,1]);n--;continue}
+   else if(kind=='mist'){x=pathX(u)+side*(90+r()*80);y=groundH(x,u)+6+r()*10;list.push([k,x,y,-u,0,30+r()*30]);n--;continue}
+   else if(kind=='offroad'){x=pathX(u)+side*(26+r()*30);if(!okAt(x,u,20))continue}
+   else if(kind=='boulder'){x=pathX(u)+side*(16+r()*110);if(!okAt(x,u,14))continue;s=2.2+r()*3.5;y=groundH(x,u)-s*0.25;list.push([k,x,y,-u,ry,s]);n--;continue}
+   else if(kind=='nearPath'){x=r()<0.55?pathX(u)+side*(3.6+r()*22):-200+r()*400;if(!okAt(x,u,3.4))continue;s=0.7+r()*0.7}
+   else{x=-220+r()*440;if(!okAt(x,u,kind=='settlement'?12:8))continue}
+   y=groundH(x,u);list.push([k,x,y,-u,ry,s]);n--}}
+ for(const [k,x,y,z,ry,s] of list){if(kindOf(k)=='mist'){addMist(x,y,z,s);continue}
+  // tall things in two parts (a trunk, and a crown that sways)
+  const tl=TALL[k];if(tl){addInst(tl.base,x,y,z,ry,s);addInst(tl.top,x,y+tl.h*s,z,ry,s,true);continue}
+  addInst(k,x,y,z,ry,s,SWAY.includes(k))}
+ // scenery is added area by area, so each set's bounds must grow with it or the newer pieces get culled from view
+ for(const k in instTypes){const m=instTypes[k].m;m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();m.computeBoundingBox&&m.computeBoundingBox()}}
+const _w=new T.Vector4(),_w2=new T.Vector4(),NOSOIL={grass:0.3,rocky:0.1,lowGrass:0.6};
+function soilOf(rg){if(!rg.a)return rg.soil||NOSOIL;const A=rg.a.soil||NOSOIL,B=rg.b.soil||NOSOIL,o={};for(const k in A)o[k]=lerp(A[k],B[k],rg.t);return o}
+function groundMat(){if(terrainMat)return terrainMat;terrainMat=new T.MeshStandardMaterial({vertexColors:true,roughness:0.95});
+ if(SURF){const sh=TM.terrainShade||{};KIT.D.terrain(terrainMat,{tex:SURF.terrain,cloud:SURF.cloud,scale:sh.scale,lo:sh.lo,hi:sh.hi,bump:sh.bump,clouds:sh.clouds})}
+ return terrainMat}
+function blendGround(rg){const A=rg.a.ground,B=rg.b.ground,o={};for(const k in A)o[k]=_c1.set(A[k]).lerp(_c2.set(B[k]),rg.t).getHex();return o}
+function addInst(k,x,y,z,ry,s,sway){const md=M3.models[k];if(!md)return;let t=instTypes[k];
+ const small=(TM.small||[]).includes(k),cap=small?2600:600;
+ if(!t){t=instTypes[k]={m:inst(md,cap,!(TM.noShadow||[]).includes(k)),n:0,cap};if(sway)makeSway(t.m);if(window.Quality3D&&small)t.m.visible=Quality3D.f().grass}
+ if(t.n>=t.cap)return;put(t.m,t.n,x,y,z,ry,s);t.n++;t.m.count=t.n}
+// tree crowns and grass move in the wind: a small change to the shader bends them by height and place
+function makeSway(m){const ms=Array.isArray(m.material)?m.material:[m.material];ms.forEach(mt=>{if(mt.userData.sway)return;mt.userData.sway=1;const prev=mt.onBeforeCompile;const pk=mt.customProgramCacheKey.bind(mt);mt.customProgramCacheKey=()=>pk()+'sway';mt.onBeforeCompile=(sh,r)=>{if(prev)prev(sh,r);sh.uniforms.uTime=timeU;
+ sh.vertexShader='uniform float uTime;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n#ifdef USE_INSTANCING\nvec4 ip=instanceMatrix[3];\n#else\nvec4 ip=vec4(0.);\n#endif\nfloat sw=sin(uTime*1.4+ip.x*0.13+ip.z*0.09)*0.18+sin(uTime*2.3+ip.z*0.2)*0.06;transformed.x+=sw*(1.0+transformed.y*0.25)*max(0.,length(transformed.xz))*0.25;transformed.z+=sw*0.5*max(0.,length(transformed.xz))*0.2;')};mt.needsUpdate=true})}
+
+/* ---------- life: clouds, mist, birds, boats, twinkles over finished levels ---------- */
+let cloudTex,starTex;
+function softTex(){return KIT.canvasTex(128,128,(x,w)=>{for(let i=0;i<9;i++){const cx=w*(0.25+Math.random()*0.5),cy=w*(0.35+Math.random()*0.3),r=w*(0.15+Math.random()*0.2),g=x.createRadialGradient(cx,cy,0,cx,cy,r);
+ g.addColorStop(0,'rgba(255,255,255,.9)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,w,w)}})}
+function buildLife(){cloudTex=softTex();starTex=KIT.canvasTex(64,64,(x,w)=>{const g=x.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);g.addColorStop(0,'#fff');g.addColorStop(.2,'rgba(255,240,180,.8)');g.addColorStop(1,'rgba(255,220,120,0)');x.fillStyle=g;x.fillRect(0,0,w,w)});
+ for(let i=0;i<(tier?22:10);i++){const s=new T.Sprite(new T.SpriteMaterial({map:cloudTex,transparent:true,opacity:0.85,depthWrite:false}));const k=40+Math.random()*60;s.scale.set(k*1.8,k,1);
+  s.userData={x:(Math.random()-0.5)*500,du:Math.random()*700-150,h:125+Math.random()*50,sp:2+Math.random()*3};scene.add(s);clouds.push(s)}
+ const bm=M3.models.bird;const bi=inst(bm,12,false);bi.count=12;for(let i=0;i<12;i++)birds.push({r:20+Math.random()*30,ph:Math.random()*6.28,sp:0.25+Math.random()*0.2,h:18+Math.random()*12,o:(Math.random()-0.5)*40});birds.m=bi;
+ const bo=inst(M3.models.boat,40,true);boats.m=bo;
+ for(let i=0;i<8;i++){const s=new T.Sprite(new T.SpriteMaterial({map:starTex,transparent:true,blending:T.AdditiveBlending,depthWrite:false,fog:false}));s.visible=false;scene.add(s);sparks.push(s)}
+ fogBank=new T.Group();for(let i=0;i<40;i++){const s=new T.Sprite(new T.SpriteMaterial({map:cloudTex,transparent:true,opacity:0.95,depthWrite:false,fog:false,color:0xf6f0e6}));
+  const k=70+Math.random()*70;s.scale.set(k*1.6,k,1);s.position.set((Math.random()-0.5)*480,Math.random()*40-5,-Math.random()*120);fogBank.add(s)}scene.add(fogBank)}
+function addMist(x,y,z,s){const m=new T.Sprite(new T.SpriteMaterial({map:cloudTex,transparent:true,opacity:0.35,depthWrite:false,color:0xd8dcff}));m.scale.set(s*2.2,s*0.7,1);m.position.set(x,y,z);m.userData.mist=1;scene.add(m)}
+
+/* ---------- progress: which chapters exist, marker colours, the cloud bank over what is not reached yet ---------- */
+M3.setProgress=function(p){unlocked=Math.max(1,Math.min(NL,p.unlocked));best=p.best||[];front=Math.floor((unlocked-1)/PER);
+ const upto=Math.min(AREAS-1,front+1);if(built<0){built=0;buildArea(0)}want=upto;
+ const C=TM.markers,cc=new T.Color(),last=Math.min(NL-1,(front+2)*PER-1);
+ for(let i=0;i<NL;i++){const done=!!best[i],cur=i==unlocked-1,lock=i>=unlocked;
+  cc.set(cur?C.glow:done?C.capDone:lock?C.capLocked:C.cap);caps.setColorAt(i,cc);markers.setColorAt(i,cc.set(lock?C.locked:C.stone))}
+ markers.count=caps.count=last+1;caps.instanceColor.needsUpdate=true;markers.instanceColor.needsUpdate=true;
+ const bp=atL(levelL(Math.min(NL,(front+2)*PER)-0.5));fogBank.position.set(bp.x,pathY(bp.u),-bp.u-40);fogBank.visible=front<AREAS-2;
+ csMax=Math.min(NL-1,(front+1)*PER+PER-1);const cp=markerPos(unlocked-1);beam.position.set(cp.x,cp.y+7,cp.z);
+ boats.m.count=Math.min(40,boats.length);kick()};
+
+/* ---------- page elements pinned to 3D spots ---------- */
+// items: {html, level, side, up} or {html, at:'village'} or {html, pos:[x,y,z]}
+M3.setOverlay=function(items){const root=opts.overlay;root.textContent='';overlayItems=items.map(it=>{const w=document.createElement('div');w.className='jo';w.innerHTML=it.html;root.appendChild(w);
+ let p;if(it.at&&it.at.startsWith('foe:')&&foeObjs[it.at.slice(4)])p=foeObjs[it.at.slice(4)].tag;else if(it.at&&it.at.startsWith('prop:')&&propObjs[it.at.slice(5)])p=propObjs[it.at.slice(5)].tag;else if(it.at=='village'){p=M3.villageSpot.clone();if(VC){p.x=riverX(VC.u)-VC.side*riverW(VC.u)*0.55;p.y=riverY(VC.u)}p.y+=it.up||12}else if(it.pos)p=new T.Vector3(...it.pos);else{const q=markerPos(it.level),d=dirAt(it.level)+Math.PI/2;
+  p=q.clone();p.x+=Math.sin(d)*(it.side||0);p.z+=Math.cos(d)*(it.side||0);p.y+=it.up!=null?it.up:3.4;if(it.side)p.y=groundH(p.x,-p.z)+(it.up!=null?it.up:2)}
+ return{el:w,p,shown:true,z:-1}});kick()};
+/* ---------- monsters: built by the theme (window.THEME_FOES), they patrol beside the path near their level ---------- */
+// list: [{id, level, side}]; side is how far from the path, + or -
+const foeObjs={};
+M3.setFoes=function(list){const TF=window.THEME_FOES;if(!TF||!scene)return false;const keep=new Set(list.map(f=>f.id));
+ for(const id in foeObjs)if(!keep.has(id)){const F=foeObjs[id];scene.remove(F.o);scene.remove(F.ring);scene.remove(F.glow);delete foeObjs[id]}
+ for(const f of list){let F=foeObjs[f.id];
+  if(!F){const o=TF.build(f.id,KIT);o.traverse(m=>{if(m.isMesh){m.userData.cs=m.castShadow;m.castShadow=tier>0&&m.castShadow;m.receiveShadow=true}});o.scale.setScalar(TF.scale||1.3);scene.add(o);
+   // a glowing ring on the ground under each monster, so it stands out from the scenery
+   const ring=new T.Mesh(new T.RingGeometry(0.75,1.0,40),new T.MeshBasicMaterial({color:TF.ring||0xff5a3a,transparent:true,opacity:0.55,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending}));
+   ring.rotation.x=-Math.PI/2;const glow=new T.Mesh(new T.CircleGeometry(1,32),new T.MeshBasicMaterial({map:ringTex(),color:TF.ring||0xff5a3a,transparent:true,opacity:0.5,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending}));glow.rotation.x=-Math.PI/2;
+   scene.add(ring);scene.add(glow);
+   F=foeObjs[f.id]={o,ring,glow,ph:Math.random()*6.28,tag:new T.Vector3(),pace:(TF.pace||{})[f.id]??1,last:0}}
+  F.level=f.level;F.side=sideFor(f.level,f.side||7)}
+ placeFoes(0,performance.now()/1000);kick();return true};
+function placeFoes(dt,t){for(const id in foeObjs){const F=foeObjs[id],o=F.o,cyc=(t+F.ph)%11,taunt=cyc<1.6,
+  sv=F.pace?Math.sin((t+F.ph)*0.22*F.pace):0;
+  if(!taunt)F.sv=sv;const L=levelL(F.level)+(F.sv||0)*6,p=atL(L),q=atL(L+0.5),dx=q.x-p.x,du=q.u-p.u,len=Math.hypot(dx,du)||1,nx=-du/len,nu=dx/len;
+  const x=p.x+nx*F.side,u=p.u+nu*F.side;o.position.set(x,groundH(x,u),-u);
+  const vel=F.pace&&!taunt?Math.cos((t+F.ph)*0.22*F.pace):0,dir=vel>=0?1:-1;
+  // walking: face along the path; standing: face the camera's side of the path
+  const ry=F.pace&&!taunt?Math.atan2(dx*dir,-du*dir):Math.atan2(cam.position.x-x,cam.position.z+u);
+  let d=ry-o.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));o.rotation.y+=d*Math.min(1,dt*4);
+  if(o.userData.anim)o.userData.anim(t,taunt?'taunt':'walk',F.pace&&!taunt?Math.min(1,Math.abs(vel)*1.6):0);
+  const gy=o.position.y+0.12,rs=(o.userData.foot||1.6)*o.scale.x,pl=1+Math.sin(t*3+F.ph)*0.08+(taunt?0.25:0);
+  F.ring.position.set(x,gy,-u);F.ring.scale.setScalar(rs*pl);F.ring.material.opacity=taunt?0.85:0.5;F.glow.position.set(x,gy-0.02,-u);F.glow.scale.setScalar(rs*1.25*pl);
+  F.tag.set(x,o.position.y+(o.userData.top||2.5)*o.scale.y+0.8,-u)}}
+let _ringTex=null;function ringTex(){return _ringTex||(_ringTex=KIT.canvasTex(128,128,(x,w)=>{const g=x.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);g.addColorStop(0,'rgba(255,255,255,.55)');g.addColorStop(.6,'rgba(255,255,255,.25)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,w,w)}))}
+
+/* ---------- props: things on the map the player can tap, built by the theme (THEME_MAP.props[kind](kit, state)) ----------
+   list: [{id, kind, level, side, state}]. A prop whose state is 'ready' bobs gently in a golden glow with sparkles;
+   one that leaves the list pops up and fades away (collected). */
+const propObjs={};let sparkTex=null;
+M3.setProps=function(list){const TP=TM.props;if(!TP||!scene)return false;const keep=new Set(list.map(p=>p.id));
+ for(const id in propObjs)if(!keep.has(id)&&!propObjs[id].going){propObjs[id].going=performance.now()/1000}
+ for(const it of list){let P=propObjs[it.id];if(P&&(P.state!==it.state||P.going)){scene.remove(P.g);delete propObjs[it.id];P=null}
+  if(!P&&TP[it.kind]){const o=TP[it.kind](KIT,it.state);o.traverse(m=>{if(m.isMesh){m.userData.cs=true;m.castShadow=tier>0;m.receiveShadow=true}});
+   const g=new T.Group();g.add(o);o.scale.setScalar(TP.scale||1);
+   if(it.state==='ready'){sparkTex=sparkTex||KIT.canvasTex(64,64,(x,w)=>{const gr=x.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);gr.addColorStop(0,'#fff');gr.addColorStop(.25,'rgba(255,225,140,.85)');gr.addColorStop(1,'rgba(255,200,80,0)');x.fillStyle=gr;x.fillRect(0,0,w,w)});
+    const sm=()=>new T.SpriteMaterial({map:sparkTex,color:0xffd36a,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
+    const halo=new T.Sprite(sm());halo.scale.set(7,7,1);halo.position.y=1.6;halo.material.opacity=0.5;g.add(halo);g.userData.halo=halo;g.userData.sparks=[];
+    for(let k=0;k<6;k++){const s=new T.Sprite(sm());s.scale.setScalar(0.6);g.add(s);g.userData.sparks.push(s)}}
+   scene.add(g);P=propObjs[it.id]={g,o,state:it.state,ph:Math.random()*6.28,tag:new T.Vector3()}}
+  if(!P)continue;P.level=it.level;const [x,z]=spotNear(it.level,it.side||7);P.base=new T.Vector3(x,groundH(x,-z),z);P.g.position.copy(P.base);
+  P.g.rotation.y=Math.atan2(cam.position.x-x,cam.position.z-z)*0.5+(it.face||0)}
+ placeProps(0,performance.now()/1000);kick();return true};
+function placeProps(dt,t){for(const id in propObjs){const P=propObjs[id],g=P.g,ud=g.userData;
+  if(P.going){const k=Math.min(1,(t-P.going)/0.45);g.position.y=P.base.y+k*4;g.scale.setScalar(1+k*0.6);g.traverse(m=>{if(m.material){m.material.transparent=true;m.material.opacity=1-k}});
+   if(k>=1){scene.remove(g);delete propObjs[id]}continue}
+  if(ud.halo){const b=Math.sin(t*2.2+P.ph);P.o.position.y=0.35+b*0.25;P.o.rotation.y=Math.sin(t*0.8+P.ph)*0.25;ud.halo.material.opacity=0.38+b*0.12;
+   ud.sparks.forEach((s,k)=>{const a=t*1.3+k*1.047+P.ph,h=(t*0.6+k/6)%1;s.position.set(Math.cos(a)*2.2,0.6+h*4,Math.sin(a)*2.2);s.material.opacity=Math.sin(h*Math.PI);s.scale.setScalar(0.35+0.4*Math.sin(h*Math.PI))})}
+  if(P.o.userData.anim)P.o.userData.anim(t,P.state);
+  P.tag.set(g.position.x,g.position.y+(P.o.userData.top||2.5)*(TM.props.scale||1)+0.4,g.position.z)}}
+M3.propIds=()=>Object.keys(propObjs);
+M3.foeKinds=()=>Object.keys(foeObjs);
+
+const _pv=new T.Vector3();
+function pinOverlay(){const far=Math.min(scene.fog.far*0.8,260*zoom);for(const o of overlayItems){_pv.copy(o.p).project(cam);const d=o.p.distanceTo(cam.position);
+ const vis=_pv.z<1&&d<far&&Math.abs(_pv.x)<1.15&&_pv.y<1.1&&_pv.y>-1.2;if(vis!==o.shown){o.el.style.display=vis?'':'none';o.shown=vis}if(!vis)continue;
+ const x=(_pv.x+1)/2*W,y=(1-_pv.y)/2*H,k=clamp(110/d,0.55,1.15);o.el.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${k.toFixed(3)})`;
+ const z=10000-Math.round(d*10);if(z!==o.z){o.el.style.zIndex=z;o.z=z}}}
+
+/* ---------- camera: follows the path, rises and tilts with it ---------- */
+const SMX=[];{for(let i=0;i<PS.length;i++){let s=0,n=0;for(let j=Math.max(0,i-80);j<Math.min(PS.length,i+80);j+=4){s+=PS[j].x;n++}SMX.push(s/n)}}
+function smoothX(L){let lo=0,hi=PS.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(PS[m].L<L)lo=m;else hi=m}return SMX[lo]}
+const _t=new T.Vector3(),_cp=new T.Vector3();
+function placeCamera(){const L=levelL(cs),p=atL(L),py=pathY(p.u),ahead=atL(L+40),slope=clamp((pathY(ahead.u)-py)/40,-0.6,0.6);
+ const cx=lerp(p.x,smoothX(L),0.3)+lat*25,dist=100*zoom,pitch=0.43+slope*0.35;
+ _t.set(lerp(p.x,cx,0.5),py+2,-p.u-26*zoom);_cp.set(cx,py+2+dist*Math.sin(pitch),-p.u+dist*Math.cos(pitch));
+ cam.position.copy(_cp);cam.lookAt(_t);sky.position.copy(cam.position);
+ // light and air of the region in view
+ const rg=regAt(p.u),A=rg.a||rg,B=rg.b||rg,t=rg.a?rg.t:0;
+ const mix=(a,b)=>_c1.set(a).lerp(_c2.set(b),t);
+ sky.material.uniforms.top.value.copy(mix(A.sky[0],B.sky[0]));sky.material.uniforms.hor.value.copy(mix(A.sky[1],B.sky[1]));
+ scene.fog.color.copy(mix(A.fog[0],B.fog[0]));scene.fog.near=lerp(A.fog[1],B.fog[1],t)*zoom;scene.fog.far=lerp(A.fog[2],B.fog[2],t)*Math.max(1,zoom);
+ sun.color.copy(mix(A.sun[0],B.sun[0]));sun.intensity=lerp(A.sun[1],B.sun[1],t);hemi.color.copy(mix(A.hemi[0],B.hemi[0]));hemi.groundColor.copy(mix(A.hemi[1],B.hemi[1]));hemi.intensity=lerp(A.hemi[2],B.hemi[2],t);
+ const sd=A.sun[2].map((v,i)=>lerp(v,B.sun[2][i],t));sun.target.position.copy(_t);sun.position.set(_t.x+sd[0]*200,_t.y+sd[1]*200,_t.z+sd[2]*200);
+ const a=clamp(areaOfU(p.u+30),0,AREAS-1);if(a!==areaShown){areaShown=a;opts.onArea&&opts.onArea(a,REG[AR[a]])}}
+M3.areaInView=()=>areaShown;
+M3.ctx=()=>({T,R,scene,cam,sun,hemi,sky,KIT,tier,timeU,groundH,riverX,riverY,riverW,VC,inst,put,kick,opts,placeCamera,target:_t,setOverlayPin:pinOverlay});
+/* ---------- quality: follow the shared setting (engine/quality3d.js) ---------- */
+function applyTier(n,QY){const f=QY.f(),was=R.shadowMap.enabled;tier=n;
+ R.shadowMap.enabled=f.shadows;sun.castShadow=f.shadows;if(f.shadows){sun.shadow.mapSize.set(f.shadowSize,f.shadowSize);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}}
+ scene.traverse(o=>{if(o.isMesh&&o.userData.cs!=null)o.castShadow=f.shadows&&o.userData.cs});
+ if(was!==f.shadows)scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>m.needsUpdate=true)});
+ for(const k of TM.small||[])if(instTypes[k])instTypes[k].m.visible=f.grass;
+ clouds.forEach((c,i)=>c.visible=i<f.clouds);sparks.forEach(s=>{if(!f.grass)s.visible=false});
+ if(KIT&&KIT.D)KIT.D.setLow(f.lightGround);
+ W=0;resize();if(M3.village&&M3.village.quality)M3.village.quality(f);kick()}
+M3.debug=()=>({R,scene,cam,sun,tier,clouds,fogBank,setTier:n=>{tier=n;resize()}});
+M3.regionName=a=>REG[AR[a]].name;M3.regionTime=a=>REG[AR[a]].time;
+
+function easeTo(target,ms,zTarget,latT){cancelAnimationFrame(flying);const s0=cs,z0=zoom,z1=zTarget||zoom,l0=lat,l1=latT==null?lat:latT;target=clamp(target,0,csMax);
+ if(!ms){cs=target;zoom=z1;lat=l1;kick();return Promise.resolve()}
+ return new Promise(res=>{const t0=performance.now(),f=t=>{const k=Math.min(1,(t-t0)/ms),e=k<0.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;cs=lerp(s0,target,e);zoom=lerp(z0,z1,e);lat=lerp(l0,l1,e);kick();if(k<1)flying=requestAnimationFrame(f);else{flying=0;res()}};flying=requestAnimationFrame(f)})}
+// bring level i into the middle of the view
+function latFor(i){const s=clamp(i-2,0,csMax),L=levelL(s),p=atL(L),base=lerp(p.x,smoothX(L),0.3);return clamp((markerPos(i).x-base)/25*0.85,-1,1)}
+M3.flyTo=(i,ms=1200)=>easeTo(i-2,ms,null,latFor(i));
+M3.zoomBy=k=>{zoom=clamp(zoom/k,0.55,1.8);kick()};
+M3.token=i=>{tokenAt=i;placeToken(i)};
+// hop from marker to marker along the path, up and down the hills
+M3.hop=async function(from,to,onStep){hopping=true;for(let i=from;i<to;i++){const a=markerPos(i),b=markerPos(i+1),dir=dirAt(i)+Math.PI,t0=performance.now(),ms=460;
+  easeTo(i+1-2,ms,null,latFor(i+1));
+  await new Promise(res=>{const f=t=>{const k=Math.min(1,(t-t0)/ms);token.position.lerpVectors(a,b,k);token.position.y+=2.4+Math.sin(Math.PI*k)*4;token.rotation.y=dir;kick();if(k<1)requestAnimationFrame(f);else res()};requestAnimationFrame(f)});
+  tokenAt=i+1;onStep&&onStep(i+1)}hopping=false;placeToken(to)};
+M3.toScreen=function(i){const p=markerPos(i);p.y+=2.4;p.project(cam);const r=opts.view.getBoundingClientRect();return[r.left+(p.x+1)/2*r.width,r.top+(1-p.y)/2*r.height]};
+
+/* ---------- touch, mouse and keys ---------- */
+let dragged=false;M3.dragged=()=>dragged;
+function input(){const v=opts.view,pts=new Map();let last=null,vel=0,velx=0,glide=0,moved=0,pinch=0;
+ v.addEventListener('pointerdown',e=>{if(e.target.closest('.vtop,.vbar,.vzoom,.vrace'))return;cancelAnimationFrame(glide);cancelAnimationFrame(flying);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});last={x:e.clientX,y:e.clientY,t:performance.now()};moved=0;vel=0;velx=0;
+  if(pts.size==2){const[a,b]=[...pts.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y)}});
+ addEventListener('pointermove',e=>{if(!pts.has(e.pointerId)||!opts.active())return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pts.size==2){const[a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch){if(M3.vin)M3.vin.zoom(d/pinch);else M3.zoomBy(d/pinch)}pinch=d;moved=99;return}
+  const dx=e.clientX-last.x,dy=e.clientY-last.y,t=performance.now();moved+=Math.abs(dx)+Math.abs(dy);
+  if(moved>8&&M3.vin){M3.vin.drag(dx,dy);last={x:e.clientX,y:e.clientY,t};return}
+  if(moved>8){const k=9/H*zoom;cs=clamp(cs+dy*k,0,csMax);lat=clamp(lat-dx/W*1.2,-1,1);const dt=Math.max(8,t-last.t);vel=dy*k/dt;velx=-dx/W*1.2/dt;kick()}last={x:e.clientX,y:e.clientY,t}});
+ const up=e=>{if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);pinch=0;if(M3.vin&&moved<=8&&e.target===opts.canvas&&M3.vin.tap)M3.vin.tap(e.clientX,e.clientY);if(M3.vin){if(moved>8){dragged=true;setTimeout(()=>dragged=false,60)}return}if(moved>8){dragged=true;setTimeout(()=>dragged=false,60)}
+  if(pts.size==0&&moved>8&&Math.abs(vel)>0.0008){let v1=vel*16,vx=velx*16;const f=()=>{v1*=0.93;vx*=0.9;cs=clamp(cs+v1,0,csMax);lat=clamp(lat+vx,-1,1);kick();if(Math.abs(v1)>0.002)glide=requestAnimationFrame(f)};glide=requestAnimationFrame(f)}};
+ addEventListener('pointerup',up);addEventListener('pointercancel',up);
+ v.addEventListener('click',e=>{if(dragged){e.stopPropagation();e.preventDefault()}},true);
+ v.addEventListener('wheel',e=>{if(e.target.closest('.vrace'))return;e.preventDefault();if(M3.vin){M3.vin.zoom(Math.exp(-e.deltaY*(e.ctrlKey?0.01:0.0015)));if(e.deltaX)M3.vin.drag(-e.deltaX,0);return}cancelAnimationFrame(flying);if(e.ctrlKey)M3.zoomBy(Math.exp(-e.deltaY*0.01));else{cs=clamp(cs-e.deltaY*0.012/zoom,0,csMax);lat=clamp(lat+e.deltaX*0.002,-1,1);kick()}},{passive:false});
+ addEventListener('keydown',e=>{if(!opts.active()||(opts.keys&&!opts.keys()))return;if(M3.vin){const r={ArrowLeft:[40,0],ArrowRight:[-40,0],ArrowUp:[0,30],ArrowDown:[0,-30]}[e.key];if(r){e.preventDefault();M3.vin.drag(...r)}else if(e.key=='+'||e.key=='=')M3.vin.zoom(1.2);else if(e.key=='-')M3.vin.zoom(0.83);return}const k={ArrowUp:1,ArrowDown:-1,PageUp:6,PageDown:-6}[e.key];
+  if(k){e.preventDefault();easeTo(cs+k,250)}else if(e.key=='ArrowLeft'){lat=clamp(lat-0.2,-1,1);kick()}else if(e.key=='ArrowRight'){lat=clamp(lat+0.2,-1,1);kick()}
+  else if(e.key=='+'||e.key=='=')M3.zoomBy(1.2);else if(e.key=='-')M3.zoomBy(0.83)})}
+
+/* ---------- the loop ---------- */
+function kick(){if(!raf&&M3.on)raf=requestAnimationFrame(frame)}
+M3.wake=kick;
+function frame(now){raf=0;if(document.hidden||!opts.active()){lastT=0;if(!document.hidden)setTimeout(kick,300);return}
+ if(!W)resize();if(built<want){built++;buildArea(built)}const gap=lastT?now-lastT:0,w0=performance.now(),dt=lastT?Math.min(0.05,gap/1000):0.016;lastT=now;const t=now/1000;timeU.value=t;
+ if(M3.override)M3.override(dt,t);else placeCamera();
+ if(M3.onFrame)M3.onFrame(dt,t);
+ placeFoes(dt,t);placeProps(dt,t);
+ if(!hopping){placeToken(tokenAt);token.position.y+=Math.abs(Math.sin(t*2.2))*0.35}
+ beam.material.opacity=0.18+0.12*Math.sin(t*3);beam.scale.set(1+0.05*Math.sin(t*3),1,1+0.05*Math.sin(t*3));
+ if(waterMat&&waterMat.map)waterMat.map.offset.y-=dt*0.08;if(KIT.D)KIT.D.time.value=t;
+ const tp=_t;
+ for(const c of clouds){const d=c.userData;d.x+=d.sp*dt;if(d.x>260)d.x=-260;let u=-tp.z+d.du;c.position.set(tp.x+d.x,pathY(-tp.z)+d.h,-u);}
+ birds.forEach((b,i)=>{const a=t*b.sp+b.ph;put(birds.m,i,tp.x+b.o+Math.cos(a)*b.r,tp.y+b.h,tp.z-30+Math.sin(a)*b.r,-a,1,[0.6+0.4*Math.abs(Math.sin(t*9+i)),1,1])});
+ boats.forEach((b,i)=>{if(i>=40)return;b.u+=b.sp*dt;if(b.u>UB[built+1])b.u=UB[0];if(b.u<UB[0])b.u=UB[built+1];const x=riverX(b.u)+b.off,dx=riverX(b.u+1)-riverX(b.u);
+  put(boats.m,i,x,riverY(b.u)+0.1+Math.sin(t*1.5+b.ph)*0.15,-b.u,Math.atan2(dx,-1)+(b.sp<0?Math.PI:0))});
+ // twinkles over finished markers near the view
+ for(const s of sparks){if(s.visible){s.userData.l-=dt;const k=Math.sin(Math.PI*clamp(s.userData.l/0.7,0,1))*3;s.scale.set(k,k,1);if(s.userData.l<=0)s.visible=false}
+  else if(Math.random()<dt*1.5){const i=Math.round(cs+2+(Math.random()-0.5)*14);if(i>=0&&i<unlocked-1&&best[i]){const p=markerPos(i);s.position.set(p.x+(Math.random()-0.5)*2,p.y+3+Math.random(),p.z);s.userData.l=0.7;s.visible=true}}}
+ pinOverlay();R.render(scene,cam);if(gap&&window.Quality3D)Quality3D.frame(gap,performance.now()-w0);if(!raf)raf=requestAnimationFrame(frame)}
+})();
