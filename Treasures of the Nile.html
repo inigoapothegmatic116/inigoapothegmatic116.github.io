@@ -568,6 +568,19 @@ header{position:relative;padding-right:calc(max(4vw,16px) + 170px)}header .kit{p
  .play .bgrid{gap:6px}.play .bb{min-height:82px;border-radius:16px;padding:8px 2px 6px;font-size:10.5px}
  .play .bb svg{width:40px;height:40px}.play .bb .bdg{min-width:22px;height:22px;font-size:13px;line-height:19px;top:-7px;right:-4px;padding:0 4px}
  .play .bb .bdg.lk,.play .bb .bdg.by{font-size:9px;line-height:19px}.play .boost h2{font-size:16px;margin-bottom:8px}}
+
+/* ---------- the side panel: two real buttons, the rest small icons ---------- */
+.btns .minis{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:2px}
+.btns button.mini:is(#hintB,#undoB,#restartB,#musB,#gfxB,#howB){position:relative;width:46px;height:46px;min-height:46px;padding:0;border-radius:50%;font-size:0;overflow:visible;
+ background:linear-gradient(var(--a),var(--b));border:2px solid var(--e);box-shadow:inset 0 1px 0 #fff4,0 3px 8px #0008}
+.btns button.mini:is(#hintB,#undoB,#restartB,#musB,#gfxB,#howB)::before{content:var(--ic);font-size:21px;margin:0;line-height:42px}
+.btns button.mini:is(#hintB,#undoB,#restartB,#musB,#gfxB,#howB)::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%) scale(.9);opacity:0;pointer-events:none;
+ white-space:nowrap;background:#0c1d3b;color:#ffe7a8;border:1px solid #ffd36a88;border-radius:8px;padding:3px 8px;font:700 13px system-ui,sans-serif;
+ transition:opacity .15s,transform .15s;animation:none;inset:auto auto calc(100% + 8px) 50%;z-index:3}
+.btns button.mini:is(#hintB,#undoB,#restartB,#musB,#gfxB,#howB):hover::after,.btns button.mini:is(#hintB,#undoB,#restartB,#musB,#gfxB,#howB):focus-visible::after{opacity:1;transform:translateX(-50%) scale(1)}
+.btns button.mini:is(#hintB,#undoB,#restartB,#musB,#gfxB,#howB):disabled{opacity:.35}
+.btns button#musB.mini{--a:#34466e;--b:#17223e;--e:#9fb4e0}
+@media (max-width:560px){.btns .minis{gap:6px;flex-wrap:nowrap}.btns button.mini:is(#hintB,#undoB,#restartB,#musB,#gfxB,#howB){width:40px;height:40px;min-height:40px}.btns button.mini:is(#hintB,#undoB,#restartB,#musB,#gfxB,#howB)::before{font-size:18px;line-height:36px}}
 </style>
 </head>
 <body>
@@ -634,14 +647,16 @@ header{position:relative;padding-right:calc(max(4vw,16px) + 170px)}header .kit{p
   <div class="coinrow" id="coinrow"></div>
   <div id="goal"></div>
   <div class="btns">
-   <button id="hintB">Show a hint</button>
-   <button id="undoB">Undo last move</button>
    <button id="menuB">Journey map</button>
-   <button id="restartB">Restart level</button>
    <button id="sndB">Sound: on</button>
-   <button id="musB">Music: on</button>
-   <button id="gfxB" hidden title="Auto picks the best look your device can run smoothly">Graphics: Auto</button>
-   <button id="howB">How to play</button>
+   <div class="minis">
+    <button id="hintB" class="mini" data-tip="Show a hint" aria-label="Show a hint">Show a hint</button>
+    <button id="undoB" class="mini" data-tip="Undo last move" aria-label="Undo last move">Undo last move</button>
+    <button id="restartB" class="mini" data-tip="Restart level" aria-label="Restart level">Restart level</button>
+    <button id="musB" class="mini" data-tip="Music on or off" aria-label="Music on or off">Music: on</button>
+    <button id="gfxB" class="mini" hidden data-tip="Graphics: how detailed the 3D looks" aria-label="Graphics: how detailed the 3D looks">Graphics: Auto</button>
+    <button id="howB" class="mini" data-tip="How to play" aria-label="How to play">How to play</button>
+   </div>
   </div>
  </section>
 </main>
