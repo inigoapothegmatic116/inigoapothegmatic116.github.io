@@ -87,6 +87,15 @@ function additive(map,color=0xffffff){return new T.MeshBasicMaterial({map,color,
 
 function buildModels(){const M=TH.materials(KIT);
  const gems=TH.gems(KIT,M);gems.forEach((g,i)=>{models['g'+i]=g;inst['g'+i]=im(g,96)});
+ // the hint's shine: a soft diagonal band of light that slides over the charm's own surface (not across the square)
+ const swept=new Set();gems.forEach((g,i)=>{const a=new T.InstancedBufferAttribute(new Float32Array(96),1);a.setUsage(T.DynamicDrawUsage);inst['g'+i].geometry.setAttribute('aSweep',a);g.mats.forEach(m=>swept.add(m))});
+ swept.forEach(m=>{const prev=m.onBeforeCompile,pk=m.customProgramCacheKey;
+  m.onBeforeCompile=(sh,r)=>{if(prev)prev.call(m,sh,r);
+   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aSweep;varying float vSw;varying float vSwOn;')
+    .replace('#include <begin_vertex>','#include <begin_vertex>\nvSwOn=aSweep;vSw=(position.x+position.y)*0.7071-(aSweep-2.0);');
+   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vSw;varying float vSwOn;')
+    .replace('#include <opaque_fragment>','if(vSwOn>0.5){float bnd=exp(-pow(vSw/0.075,2.0));outgoingLight+=vec3(1.0,0.95,0.8)*bnd*'+(TH.hintShine||0.4).toFixed(2)+';}\n#include <opaque_fragment>')};
+  m.customProgramCacheKey=()=>(pk?pk.call(m):'')+'|sweep';m.needsUpdate=true});
  models.orb=TH.orb(KIT,M);inst.orb=im(models.orb,40);
  const ob=TH.obstacles(KIT,M);for(const k in ob){models[k]=ob[k];inst[k]=im(ob[k],72,k!='sand')}
  inst.sand.castShadow=false;
@@ -228,11 +237,11 @@ function sync(t,dt){rollBelts(dt);for(const k in inst)if(k!='shard'&&k!='spark')
   _c.copy(WHITE).multiplyScalar(b);
   const Y=y-oy,sz=(sx+sy)/2;
   add(k,x,Y,z,rx,ry,rz,sx,sy,sz,_c);
+  {const im=inst[k],sa=im&&im.geometry.attributes.aSweep;if(sa)sa.setX(im.count-1,hint&&!popping&&hc<0.42?2+(-0.8+1.6*hc/0.42):0)}
   s.lx=x;s.ly=Y;s.lz=z;
   if(o.lock)add('wrap',x,Y,z-0.02,0,0,0,1,1,1);
-  // a hint is a bigger sparkle on each of the two charms, with the faintest diagonal shimmer behind it
+  // a hint is a bigger sparkle on each of the two charms, and a faint band of light slides over them
   if(hOn&&!popping){const d=(he-0.5)*0.9,L=2*Math.sqrt(Math.max(0.01,0.17-d*d)),k=Math.sin(Math.PI*he);
-   _c.setRGB(1,0.96,0.84).multiplyScalar(0.16*k);add('beam',x+d*0.707,Y+d*0.707,z+0.5,0,0,-Math.PI/4,L/0.96,0.4,1,_c);
    const cid=Math.floor(t*0.45);if(he>0.35&&s.hsc!==cid&&sparks.length<70){s.hsc=cid;sparks.push({x:x+0.2,y:Y+0.22,z:z+0.55,life:0.85,max:0.85,r:Math.random()*3,big:2})}}
   // the charms a goal still needs sit on a soft glow of their own colour
   if(want&&want.has(o.t)&&o.s==0&&!popping){_c.set(TH.gemColors[o.t]).multiplyScalar(0.45);add('halo',x,Y,FLOOR+TH.sandH[Math.min(3,sl)]+0.012,0,0,0,0.56,0.56,1,_c)}
@@ -256,7 +265,7 @@ function sync(t,dt){rollBelts(dt);for(const k in inst)if(k!='shard'&&k!='spark')
  if(tl.spark&&Math.random()<dt*14&&sparks.length<tl.spark){const list=opts.tiles().filter(o=>o&&o.t>=0);const o=list[Math.floor(Math.random()*list.length)];const s=o&&st.get(o.el);
   if(s&&s.lx!=null&&!s.gone)sparks.push({x:s.lx+(Math.random()-.5)*0.4,y:s.ly+(Math.random()-.2)*0.35,z:s.lz+0.38,life:0.55,max:0.55,r:Math.random()*3})}
  for(let i=sparks.length-1;i>=0;i--){const p=sparks[i];p.life-=dt;if(p.life<=0){sparks.splice(i,1);continue}const k=Math.sin(Math.PI*(1-p.life/p.max))*(p.big==2?0.66:p.big?0.34:0.32);add('spark',p.x,p.y,p.z,0,0,p.r+t,k,k,k)}
- for(const k in inst){const m=inst[k];m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}}
+ for(const k in inst){const m=inst[k];m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;if(m.geometry.attributes.aSweep)m.geometry.attributes.aSweep.needsUpdate=true}}
 
 function shatter(s,o){if(s.lx==null)return;const big=o.s>0&&o.s<5,n=Math.round(TIERS[tier].shards*(big?1.8:1)),col=colOf(o);
  for(let i=0;i<n;i++){const a=Math.random()*6.283,v=1.5+Math.random()*2.6;
