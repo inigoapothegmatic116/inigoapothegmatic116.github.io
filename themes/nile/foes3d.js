@@ -88,6 +88,7 @@ const THEME_FOES={
    root.userData.anim=(t,m,w)=>{const sw=Math.sin(t*1.6);P.up.rotation.z=sw*0.12;P.up.rotation.x=Math.sin(t*1.1)*0.08;P.head.rotation.y=Math.sin(t*0.9)*0.35;
     const flare=m==='taunt'?1.35:1+0.06*Math.sin(t*3);P.hood.scale.set(flare,1.1,0.22);
     P.feathers.forEach((f,i)=>{const a=t*1.2+i*2.09;f.position.set(Math.cos(a)*1.7,1.4+Math.sin(t*2+i)*0.3,Math.sin(a)*1.7);f.rotation.set(0,-a,0.3)})}}
+  heroic(id,root,P,{T,M,mesh,piv,sph,cyl,cone,glow,gold,k});
   return root},
  // how fast each walks (1 = normal), and whether it patrols or stays put
  pace:{jackal:1.4,mummy:0.6,croc:0.8,cobra:0},
@@ -95,4 +96,64 @@ const THEME_FOES={
  ring:0xff5a3a          // the glow under each monster on the map
 };
 window.THEME_FOES=THEME_FOES;
+
+/* ---------- the heroic pass: bold game-hero proportions and armour ----------
+   Bigger heads and paws, gold-trimmed armour, glowing runes and eyes, and a bright rim of light round every
+   silhouette so each creature reads clearly from far off. All original designs. */
+function heroic(id,root,P,{T,M,mesh,piv,sph,cyl,cone,glow,gold,k}){
+ const box=(w,h,d)=>new T.BoxGeometry(w,h,d),half=r=>new T.SphereGeometry(r,16,8,0,Math.PI*2,0,Math.PI/2);
+ const bone=M(0xfff4dc,{roughness:0.45}),bronze=M(0x6a4a2a,{metalness:0.6,roughness:0.4});
+ const stripes=k.canvasTex(64,64,(x,w,h)=>{for(let i=0;i<8;i++){x.fillStyle=i%2?'#1d4f9a':'#ffc63a';x.fillRect(0,i*h/8,w,h/8)}});
+ const nemes=M(0xffffff,{map:stripes,roughness:0.5,metalness:0.2});
+ if(id==='jackal'){const h=P.head,b=P.body,n=P.neck,rune=glow(0xffa030);
+  h.scale.setScalar(1.28);
+  h.add(mesh(sph(0.34,18,12),nemes,[0,0.04,-0.1],[0,0,0],[1.12,1.02,1]));
+  for(const s of[-1,1]){h.add(mesh(box(0.15,0.55,0.12),nemes,[s*0.31,-0.27,0.0],[0.1,0,s*0.12]),mesh(box(0.17,0.045,0.07),M(0x2a1608),[s*0.12,0.16,0.27],[0,0,s*0.38]),
+    mesh(sph(0.08),glow(0xffe070),[s*0.13,0.08,0.25]));
+   b.add(mesh(half(0.3),gold,[s*0.44,0.22,0.55],[0,0,s*-0.55],[1,0.75,1.15]),mesh(cone(0.07,0.32,6),gold,[s*0.62,0.42,0.55],[0,0,s*-0.9]),mesh(cone(0.06,0.26,6),gold,[s*0.56,0.44,0.3],[0,0,s*-0.7]))}
+  b.add(mesh(box(0.5,0.48,0.08),gold,[0,-0.06,0.98],[0.32,0,0]),mesh(new T.OctahedronGeometry(0.1,0),rune,[0,-0.03,1.04]),mesh(box(0.42,0.08,0.06),M(0x1d4f9a,{metalness:0.3}),[0,0.14,0.98],[0.32,0,0]));
+  for(let i=0;i<5;i++)n.add(mesh(cone(0.07,0.32,5),M(0x2a1608),[0,0.42+i*0.11,-0.08-i*0.06],[-0.9,0,0]));
+  P.legs.forEach((l,i)=>{l.add(mesh(new T.TorusGeometry(0.11,0.035,6,14),gold,[0,-0.8,0],[Math.PI/2,0,0]),mesh(sph(0.13),M(0x4a3018),[0,-1.2,0.06],[0,0,0],[1.2,0.7,1.4]));
+   for(const s of[-1,0,1])l.add(mesh(cone(0.025,0.1,5),bone,[s*0.06,-1.24,0.2],[Math.PI/2,0,0]))});
+  P.legs.forEach(l=>l.scale.set(1.55,1,1.55));b.scale.set(1.12,1.1,1);
+  root.userData.top=3.1}
+ else if(id==='mummy'){const b=P.body,h=P.head,rune=glow(0x8dff6a),wrap=b.children[0].material;
+  h.scale.setScalar(1.15);
+  for(const s of[-1,1])b.add(mesh(sph(0.34,14,10),wrap,[s*0.56,1.48,-0.04],[0,0,0],[1.1,0.9,1]),mesh(half(0.3),gold,[s*0.58,1.6,-0.04],[0,0,s*-0.35],[1,0.6,1]));
+  b.add(mesh(cyl(0.52,0.44,0.16,18),gold,[0,1.6,0]),mesh(cyl(0.5,0.46,0.06,18),M(0x1d4f9a,{metalness:0.3}),[0,1.52,0]));
+  [-0.16,0,0.16].forEach((x,i)=>b.add(mesh(box(0.05,0.42-Math.abs(x)*0.8,0.02),rune,[x,0.85,0.45-Math.abs(x)*0.1])));
+  b.add(mesh(new T.OctahedronGeometry(0.11,0),rune,[0,1.2,0.47]));
+  const cloak=new T.PlaneGeometry(1.2,1.7,4,6);cloak.translate(0,-0.85,0);const cl=mesh(cloak,M(0x1f3a36,{side:T.DoubleSide,roughness:0.9}),[0,1.6,-0.45]);b.add(cl);P.cloak=cl;
+  h.add(mesh(new T.TorusGeometry(0.34,0.04,6,20),gold,[0,0.42,0],[Math.PI/2,0,0]),mesh(cone(0.06,0.22,6),gold,[0,0.58,0.32],[0.3,0,0]));
+  for(const s of[-1,1])h.add(mesh(sph(0.1),glow(0xb8ff9a),[s*0.12,0.36,0.31],[0,0,0],[1,0.7,0.6]));
+  P.arms.forEach(a=>{a.add(mesh(sph(0.2),wrap,[0,0,1.08],[0,0,0],[1.2,0.9,1.1]));for(const s of[-1,0,1])a.add(mesh(cone(0.035,0.24,5),bone,[s*0.08,0,1.3],[Math.PI/2,0,0]))});
+  P.legs.forEach(l=>l.scale.set(1.35,1,1.35));
+  const an=root.userData.anim;root.userData.anim=(t,m,w)=>{an(t,m,w);P.cloak.rotation.x=0.25+Math.sin(t*2.4)*0.12};
+  root.userData.top=3.6}
+ else if(id==='croc'){const b=P.body,h=P.head,rune=glow(0x5fe0c0);
+  h.scale.setScalar(1.22);
+  // a tapered snout and jaw in place of the old blocks; the teeth follow the taper
+  const skin=b.children[0].material,snout=h.children[0],jb=P.jaw.children[0];snout.visible=false;jb.visible=false;
+  h.add(mesh(cone(0.34,1.2,14),skin,[0,0.05,0.58],[Math.PI/2,0,0],[1,1,0.42]),mesh(sph(0.2,12,8),skin,[0,0.08,1.1],[0,0,0],[1,0.45,0.7]));
+  P.jaw.add(mesh(cone(0.3,1.12,14),skin,[0,-0.05,0.52],[Math.PI/2,0,0],[1,1,0.3]));
+  h.children.forEach(o=>{if(o.geometry&&o.geometry.type=='ConeGeometry'&&Math.abs(o.rotation.x-Math.PI)<0.01&&Math.abs(o.position.x)>0.2){const f=Math.max(0.2,1-(o.position.z-0.05)/1.2);o.position.x=Math.sign(o.position.x)*0.3*f;o.scale.setScalar(1.4)}});
+  for(let i=0;i<5;i++){const z=-0.7+i*0.34;b.add(mesh(box(0.4,0.1,0.26),bronze,[0,0.36,z]),mesh(box(0.44,0.03,0.04),gold,[0,0.41,z+0.13]))}
+  for(const s of[-1,1])for(let i=0;i<3;i++)b.add(mesh(box(0.02,0.07,0.32),rune,[s*0.54,0.04,-0.5+i*0.45]));
+  h.add(mesh(new T.TorusGeometry(0.18,0.04,6,16),gold,[0,0.3,0.12],[Math.PI/2,0,0]),mesh(cone(0.09,0.3,4),gold,[0,0.42,0.1]),mesh(new T.OctahedronGeometry(0.06,0),rune,[0,0.33,0.3]));
+  for(const s of[-1,1])h.add(mesh(sph(0.085),glow(0xfff060),[s*0.18,0.3,0.2],[0,0,0],[1,0.8,0.8]));
+  P.legs.forEach(l=>{const sx=l.position.x>0?1:-1;for(const s of[-1,0,1])l.add(mesh(cone(0.03,0.12,5),bone,[sx*0.42+s*0.05,-0.42,0.18],[Math.PI/2,0,0]))});
+  root.userData.top=2.1}
+ else if(id==='cobra'){const h=P.head,hd=P.hood;
+  hd.add(mesh(new T.TorusGeometry(0.65,0.05,6,32),gold,[0,0,0.05],[0,0,0]));
+  for(const s of[-1,1]){hd.add(mesh(sph(0.11),glow(0xff60ff),[s*0.3,0.18,0.62]),mesh(new T.TorusGeometry(0.12,0.025,6,16),gold,[s*0.3,0.18,0.64]));
+   h.add(mesh(cone(0.028,0.14,6),bone,[s*0.07,0.0,0.4],[Math.PI,0,0]))}
+  hd.add(mesh(new T.OctahedronGeometry(0.1,0),glow(0x40e0ff),[0,-0.25,0.64]));
+  h.scale.setScalar(1.15);root.userData.top=3.5}
+ // the rim of light that makes every monster stand out against the ground
+ const rimC={jackal:0xffb050,mummy:0x9dff7a,croc:0x6af0d0,cobra:0xff7aff}[id];if(!rimC)return;
+ const seen=new Set();root.traverse(o=>{const m=o.isMesh&&o.material;if(!m||m.isMeshBasicMaterial||m.transparent||seen.has(m))return;seen.add(m);
+  const prev=m.onBeforeCompile,c=new T.Color(rimC).multiplyScalar(0.6);
+  m.onBeforeCompile=(sh,r)=>{if(prev)prev(sh,r);sh.uniforms.rimC={value:c};
+   sh.fragmentShader='uniform vec3 rimC;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n{float fr=1.0-abs(dot(normalize(normal),normalize(vViewPosition)));totalEmissiveRadiance+=rimC*pow(fr,2.2);}')};
+  const ck=m.customProgramCacheKey.bind(m);m.customProgramCacheKey=()=>ck()+'|rim';m.needsUpdate=true})}
 })();

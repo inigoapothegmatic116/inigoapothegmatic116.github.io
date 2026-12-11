@@ -31,6 +31,8 @@ const THEME3D={
    ankhBead:gem(0x2f8fff),
    pink:gem(0xff6fae,{flatShading:false,roughness:0.15,clearcoat:1,sheen:0.6,sheenColor:new T.Color(0xffd0e6)}),
    pinkHi:gem(0xffc4dc,{flatShading:false,roughness:0.2}),
+   pinkDeep:gem(0xd8438a,{flatShading:false,roughness:0.18}),
+   diamond:gem(0xffffff,{roughness:0.02,emissive:new T.Color(0xfff6d0).multiplyScalar(0.5)}),
    leaf:gem(0x2fae55,{flatShading:false,roughness:0.3}),
    amber:gem(0xff9a2a,{metalness:0.25,roughness:0.12}),
    ruby:gem(0xff2438),
@@ -51,39 +53,67 @@ const THEME3D={
 
  /* the six charms, one merged model each; returns {geo, mats:[...]} where each part says which material it uses */
  gems(k,M){const T=k.THREE,P=k.part;
+  // the sacred beetle: a lapis body in a gold rim, turquoise inlays on the wing cases, legs, and a ruby sun held over its head
+  const rim=new T.TorusGeometry(0.3,0.022,8,40);
   const scarab=k.merge([
-   P(new T.SphereGeometry(0.3,24,16),1,[0,-0.03,0.16],[0,0,0],[0.92,1.1,0.62]),
-   P(new T.SphereGeometry(0.13,16,10),1,[0,0.31,0.12],[0,0,0],[1.15,0.7,0.7]),
+   P(new T.SphereGeometry(0.3,28,18),1,[0,-0.03,0.16],[0,0,0],[0.92,1.1,0.62]),
+   P(rim,0,[0,-0.03,0.165],[0,0,0],[0.93,1.12,1]),
+   P(new T.SphereGeometry(0.13,18,12),1,[0,0.31,0.12],[0,0,0],[1.15,0.7,0.7]),
    P(new T.BoxGeometry(0.03,0.58,0.06),0,[0,-0.04,0.34]),
+   P(new T.BoxGeometry(0.4,0.025,0.05),0,[0,0.17,0.3]),
+   ...[-1,1].map(s=>P(new T.SphereGeometry(0.075,14,10),2,[s*0.12,-0.08,0.31],[0,0,0],[1,1.35,0.55])),
+   ...[-1,1].map(s=>P(new T.SphereGeometry(0.035,10,8),0,[s*0.12,-0.25,0.27])),
    P(new T.SphereGeometry(0.075,12,8),0,[0,0.26,0.2]),
+   P(new T.SphereGeometry(0.085,16,12),3,[0,0.47,0.16]),
+   P(new T.TorusGeometry(0.09,0.018,6,24),0,[0,0.47,0.16]),
    ...[-1,1].flatMap(s=>[[0.16,0.38],[0.0,0.42],[-0.17,0.36]].map(([y,a])=>P(new T.BoxGeometry(0.2,0.035,0.035),0,[s*0.31,y,0.08],[0,0,s*a]))),
-   ...[-1,1].map(s=>P(new T.BoxGeometry(0.03,0.14,0.03),0,[s*0.06,0.45,0.1],[0,0,-s*0.5]))],
-   [M.gold,M.lapis]);
-  const loop=new T.TorusGeometry(0.13,0.055,12,28);
+   ...[-1,1].map(s=>P(new T.BoxGeometry(0.03,0.14,0.03),0,[s*0.1,0.38,0.12],[0,0,-s*0.9]))],
+   [M.gold,M.lapis,M.faience,M.ruby]);
+  // the ankh: gold with a lapis inlay down the stem, beaded ends and a flared foot
+  const loop=new T.TorusGeometry(0.13,0.055,14,32);
   const ankh=k.merge([
    P(loop,0,[0,0.2,0.1],[0,0,0],[0.95,1.3,1]),
+   P(new T.TorusGeometry(0.13,0.02,8,32),1,[0,0.2,0.15],[0,0,0],[0.95,1.3,1]),
    P(new T.BoxGeometry(0.5,0.11,0.11),0,[0,0.0,0.1]),
-   P(new T.CylinderGeometry(0.05,0.085,0.4,10),0,[0,-0.24,0.1]),
-   P(new T.IcosahedronGeometry(0.07,1),1,[0,0.0,0.17])],
-   [M.goldFlat,M.ankhBead]);
-  const petal=(a,len,w,z,m)=>P(new T.SphereGeometry(1,16,10),m,[Math.sin(a)*len*0.75,-0.12+Math.cos(a)*len*0.75,z],[0,0,-a],[w,len,0.07]);
+   P(new T.BoxGeometry(0.4,0.035,0.03),1,[0,0.0,0.165]),
+   ...[-1,1].map(s=>P(new T.SphereGeometry(0.05,12,8),0,[s*0.27,0,0.1])),
+   P(new T.CylinderGeometry(0.05,0.085,0.4,12),0,[0,-0.24,0.1]),
+   P(new T.BoxGeometry(0.035,0.3,0.03),1,[0,-0.21,0.17]),
+   P(new T.CylinderGeometry(0.12,0.1,0.05,14),0,[0,-0.45,0.1]),
+   P(new T.IcosahedronGeometry(0.07,1),2,[0,0.0,0.17])],
+   [M.goldFlat,M.lapis,M.ankhBead]);
+  // the lotus: a back row of deeper petals, the bright front row, golden stamens, on a lily pad
+  const petal=(a,len,w,z,m,y0=-0.12)=>P(new T.SphereGeometry(1,18,10),m,[Math.sin(a)*len*0.75,y0+Math.cos(a)*len*0.75,z],[0,0,-a],[w,len,0.07]);
   const lotus=k.merge([
+   petal(-0.3,0.34,0.11,0.08,2),petal(0.3,0.34,0.11,0.08,2),petal(-0.8,0.3,0.1,0.07,2),petal(0.8,0.3,0.1,0.07,2),
    petal(0,0.36,0.12,0.16,0),petal(-0.55,0.32,0.11,0.13,0),petal(0.55,0.32,0.11,0.13,0),petal(-1.05,0.27,0.1,0.1,0),petal(1.05,0.27,0.1,0.1,0),
    petal(-0.28,0.26,0.07,0.2,1),petal(0.28,0.26,0.07,0.2,1),
-   P(new T.SphereGeometry(1,14,8),2,[0,-0.34,0.06],[0,0,0],[0.3,0.07,0.07]),
-   P(new T.SphereGeometry(0.06,10,8),0,[0,-0.14,0.17])],
-   [M.pink,M.pinkHi,M.leaf]);
-  // standing up the board like the picture of a pyramid, a corner toward the player so two sides catch different light
-  const pyr=new T.ConeGeometry(0.42,0.62,4,1);pyr.rotateY(Math.PI/4);pyr.scale(1,1,0.75);pyr.translate(0,-0.02,0.3);
-  const cap=new T.ConeGeometry(0.105,0.155,4,1);cap.rotateY(Math.PI/4);cap.scale(1,1,0.75);cap.translate(0,0.21,0.3);
-  const pyramid=k.merge([P(pyr,0),P(cap,1)],[M.amber,M.goldFlat]);
-  // a round brilliant: crown and pavilion turned on a lathe, ten facets round
-  const brill=new T.LatheGeometry([[0,0.02],[0.2,0.05],[0.27,0.17],[0.18,0.27],[0,0.28]].map(([x,y])=>new T.Vector2(x,y)),10);brill.rotateX(Math.PI/2);
-  const sun=k.merge([P(brill,0),P(new T.TorusGeometry(0.27,0.035,8,30),1,[0,0,0.16]),
-   ...Array.from({length:8},(_,i)=>{const a=i*Math.PI/4,c=new T.ConeGeometry(0.06,0.14,4);return P(c,1,[Math.sin(a)*0.36,Math.cos(a)*0.36,0.14],[0,0,-a])})],
+   P(new T.CylinderGeometry(0.3,0.3,0.03,28),3,[0,-0.35,0.05],[Math.PI/2-0.25,0,0],[1,1,0.36]),
+   ...[-0.09,-0.03,0.03,0.09].map((x,i)=>P(new T.SphereGeometry(0.026,8,6),4,[x,-0.05+(i%2)*0.03,0.2])),
+   P(new T.SphereGeometry(0.06,10,8),4,[0,-0.14,0.17])],
+   [M.pink,M.pinkHi,M.pinkDeep,M.leaf,M.gold]);
+  // the pyramid: amber stone in gold ledges like courses of masonry, on a gold base, a gold capstone
+  // that catches the sun, and a lapis jewel set in the corner that faces the player
+  const SQ=Math.PI/4,H=0.62,R0=0.42,yb=-0.33,rAt=y=>R0*(1-(y-yb)/H);
+  const pyr=new T.ConeGeometry(R0,H,4,1);pyr.rotateY(SQ);pyr.scale(1,1,0.75);pyr.translate(0,-0.02,0.3);
+  const band=y=>{const r=rAt(y),g=new T.CylinderGeometry(r*1.02+0.012,r*1.02+0.02,0.026,4,1);g.rotateY(SQ);g.scale(1,1,0.75);g.translate(0,y,0.3);return P(g,1)};
+  const cap=new T.ConeGeometry(0.125,0.17,4,1);cap.rotateY(SQ);cap.scale(1,1,0.75);cap.translate(0,0.205,0.3);
+  const pyramid=k.merge([P(pyr,0),band(-0.3),band(-0.17),band(-0.04),band(0.09),P(cap,1),
+   P(new T.OctahedronGeometry(0.035,0),3,[0,0.3,0.3]),
+   P(new T.SphereGeometry(0.055,14,10),2,[0,-0.12,0.495],[0,0,0],[1,1.2,0.6]),
+   P(new T.TorusGeometry(0.06,0.014,6,20),1,[0,-0.12,0.5],[0,0,0],[1,1.2,1])],
+   [M.amber,M.goldFlat,M.lapis,M.diamond]);
+  // the sun disc: a ruby brilliant in a gold bezel, long and short rays turning about it
+  const brill=new T.LatheGeometry([[0,0.02],[0.2,0.05],[0.27,0.17],[0.18,0.27],[0,0.28]].map(([x,y])=>new T.Vector2(x,y)),12);brill.rotateX(Math.PI/2);
+  const sun=k.merge([P(brill,0),P(new T.TorusGeometry(0.27,0.035,8,36),1,[0,0,0.16]),P(new T.TorusGeometry(0.32,0.012,6,40),1,[0,0,0.12]),
+   ...Array.from({length:8},(_,i)=>{const a=i*Math.PI/4,c=new T.ConeGeometry(0.06,0.15,4);return P(c,1,[Math.sin(a)*0.37,Math.cos(a)*0.37,0.14],[0,0,-a])}),
+   ...Array.from({length:8},(_,i)=>{const a=(i+0.5)*Math.PI/4,c=new T.ConeGeometry(0.035,0.09,4);return P(c,1,[Math.sin(a)*0.34,Math.cos(a)*0.34,0.13],[0,0,-a])})],
    [M.ruby,M.gold]);
-  const emer=new T.LatheGeometry([[0,0.02],[0.3,0.06],[0.36,0.13],[0.36,0.18],[0.25,0.3],[0,0.31]].map(([x,y])=>new T.Vector2(x,y)),6);emer.rotateX(Math.PI/2);
-  const emerald=k.merge([P(emer,0)],[M.emerald]);
+  // the emerald: an eight-sided step cut in a gold collar, held by four claws
+  const emer=new T.LatheGeometry([[0,0.02],[0.3,0.06],[0.35,0.12],[0.36,0.17],[0.3,0.25],[0.24,0.3],[0,0.31]].map(([x,y])=>new T.Vector2(x,y)),8);emer.rotateX(Math.PI/2);emer.rotateZ(Math.PI/8);
+  const emerald=k.merge([P(emer,0),P(new T.TorusGeometry(0.36,0.022,6,8),1,[0,0,0.15],[0,0,Math.PI/8]),
+   ...[0,1,2,3].map(i=>{const a=i*Math.PI/2+Math.PI/4;return P(new T.ConeGeometry(0.035,0.12,6),1,[Math.sin(a)*0.33,Math.cos(a)*0.33,0.24],[0.6*Math.cos(a),0,-a])})],
+   [M.emerald,M.gold]);
   return[scarab,ankh,lotus,pyramid,sun,emerald]},
 
  // the rainbow orb (colour bomb)

@@ -54,7 +54,7 @@ function ensureModel(b,styleName){if(b.mesh&&b.style===styleName)return;const st
  const cloth=TV.cloths[b.id%TV.cloths.length],mk=(c,o={})=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:0.8,clippingPlanes:[b.plane],clipShadows:true},o));
  const tint=new T.Color(S.main).offsetHSL(0,0,(b.id%5-2)*0.02).getHex();
  b.mats=[mk(tint,{map:null}),mk(S.trim),mk(S.paint,{roughness:0.5}),mk(S.dark),mk(S.glass,{emissive:0xffc870,emissiveIntensity:0}),mk(S.wood),mk(S.water,{roughness:0.1,metalness:0.2}),mk(cloth,{side:T.DoubleSide}),
-  new T.MeshBasicMaterial({color:S.fire,toneMapped:false,clippingPlanes:[b.plane]})];
+  new T.MeshBasicMaterial({color:S.fire,toneMapped:false,clippingPlanes:[b.plane]}),mk(S.leaf||0x4f8a34,{side:T.DoubleSide}),mk(S.pot||0xb8643a,{roughness:0.7})];
  // walls, trim and woodwork get real surfaces: mudbrick, cut stone, plaster or wood grain, as the theme says
  const DT=C.KIT.D,SF=C.KIT.surf,wt=(TV.wallTex||{})[styleName];
  if(DT&&SF){DT.surface(b.mats[0],{tex:SF.walls,ch:wt==null?0:wt,scale:0.22,amount:0.55,bump:0.7});DT.surface(b.mats[1],{tex:SF.walls,ch:1,scale:0.2,amount:0.3,bump:0.4});DT.surface(b.mats[5],{tex:SF.walls,ch:3,scale:0.9,amount:0.5,bump:0.4})}

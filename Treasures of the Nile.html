@@ -501,6 +501,8 @@ canvas.foe3d{width:100%;height:100%;display:block}
 .btns button#sndB{--ic:"🔊"}.btns button#musB{--ic:"🎵"}.btns button#gfxB{--ic:"🖼️"}
 :is(.row,.vbar,.btns) button[data-go=settings]{--a:#34466e;--b:#17223e;--e:#9fb4e0;--ic:"⚙️"}
 
+/* the 3D board's canvas is drawn wider than the board; never let it widen the page on a phone */
+main{overflow-x:clip}
 /* ---------- the corner kit: chest, sound, settings ---------- */
 .kit{display:flex;gap:8px;align-items:center}
 .kit button{position:relative;width:48px;min-height:48px;height:48px;padding:0;border-radius:50%;font-size:22px;background:#0c1d3bdd;box-shadow:0 4px 10px #0008;line-height:1}
@@ -527,6 +529,8 @@ header{position:relative;padding-right:calc(max(4vw,16px) + 170px)}header .kit{p
  header{padding-right:150px}header .kit{gap:6px;top:8px;right:10px}
  header p{display:none}
  #title .kit{top:max(8px,env(safe-area-inset-top));right:8px}
+ .vzoom [data-go=mus]{display:none}
+ .vzoom{gap:6px}.vzoom button{width:48px;min-height:48px;height:48px;font-size:24px}
 }
 @media (prefers-reduced-motion:reduce){#ov::before,#ov::after,.card,.card>*,.kgift.ready,:is(.row,.vbar,.btns) button::after{animation:none!important}}
 
