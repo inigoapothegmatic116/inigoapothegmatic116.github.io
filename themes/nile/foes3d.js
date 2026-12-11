@@ -97,6 +97,72 @@ const THEME_FOES={
 };
 window.THEME_FOES=THEME_FOES;
 
+/* ---------- the detail pass: patterns, markings and the small things that make each creature rich to look at ---------- */
+function detail(id,root,P,{T,M,mesh,piv,sph,cyl,cone,glow,gold,k,box,half,bone}){
+ const tex=(w,h,draw,rx=1,ry=1)=>k.canvasTex(w,h,draw,{repeatX:rx,repeatY:ry});
+ const speck=(x,w,h,n,cols,r)=>{for(let i=0;i<n;i++){x.fillStyle=cols[i%cols.length];x.globalAlpha=0.35+Math.random()*0.4;x.beginPath();x.ellipse(Math.random()*w,Math.random()*h,r*(0.5+Math.random()),r*(0.4+Math.random()*0.6),Math.random()*3,0,7);x.fill()}x.globalAlpha=1};
+ if(id==='cobra'){
+  // banded, scaled skin: emerald scales with gold and black rings along the body
+  const skin=tex(512,64,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#1e5a2c');g.addColorStop(.5,'#3f9a4a');g.addColorStop(1,'#1e5a2c');x.fillStyle=g;x.fillRect(0,0,w,h);
+   for(let i=0;i<w;i+=64){x.fillStyle='#14120c';x.fillRect(i+40,0,7,h);x.fillStyle='#e9b949';x.fillRect(i+47,0,9,h);x.fillStyle='#14120c';x.fillRect(i+56,0,5,h)}
+   x.strokeStyle='rgba(10,30,14,.55)';x.lineWidth=1.2;for(let i=-h;i<w;i+=9){x.beginPath();x.moveTo(i,0);x.lineTo(i+h,h);x.stroke();x.beginPath();x.moveTo(i+h,0);x.lineTo(i,h);x.stroke()}
+   speck(x,w,h,60,['#8fe08a','#0e3a1a'],2)},5,1);
+  const sm=M(0xffffff,{map:skin,roughness:0.45,metalness:0.05});
+  root.children[0].material=sm;const nk=P.up.children[0];nk.material=M(0xffffff,{map:skin.clone(),roughness:0.45});nk.material.map.repeat.set(1.6,1);nk.material.map.needsUpdate=true;
+  // the hood: a gold rim (already), a black-and-gold spectacle marking and a row of scale plates down the middle
+  const hd=P.hood,mk=(x,y,r,m,sx=1,sy=1)=>{const z=Math.sqrt(Math.max(0.01,0.65*0.65-x*x-y*y));hd.add(mesh(sph(r,12,8),m,[x,y,z+0.01],[0,0,0],[sx,sy,0.4]))};
+  const blk=M(0x14120c,{roughness:0.5}),cream=M(0xf2e2b0,{roughness:0.5});
+  for(const s of[-1,1]){mk(s*0.18,-0.05,0.09,blk,1.6,0.8);mk(s*0.18,-0.05,0.05,gold,1.5,0.7);mk(s*0.44,-0.2,0.07,cream,1,1.6)}
+  for(let i=0;i<5;i++)mk(0,0.2-i*0.11,0.045,i%2?gold:blk,1.4,0.6);
+  // the head: brows, slit pupils, fangs and a forked tongue that flicks
+  const h=P.head;
+  for(const s of[-1,1]){h.add(mesh(box(0.14,0.03,0.08),M(0x163a1e),[s*0.1,0.27,0.3],[0.2,0,s*0.35]),mesh(box(0.014,0.07,0.012),M(0x050505),[s*0.11,0.2,0.41]))}
+  const tg=piv([0,0.05,0.42]);h.add(tg);P.tongue=tg;const red=M(0xd02040,{roughness:0.4});
+  tg.add(mesh(box(0.028,0.012,0.24),red,[0,0,0.12]));for(const s of[-1,1])tg.add(mesh(cone(0.012,0.1,5),red,[s*0.025,0,0.27],[Math.PI/2,0,s*0.4]));
+  // a jewelled collar of gold rings round the neck, and glowing orbs of magic circling her
+  const gem=[0xff2438,0x40e0ff,0x18c868];
+  [1.45,1.58,1.71].forEach((y,i)=>{const z=0.05+i*0.03;P.up.add(mesh(new T.TorusGeometry(0.225,0.035,8,24),gold,[0,y,z],[Math.PI/2+0.15,0,0]));
+   for(let j=0;j<5;j++){const a=-0.9+j*0.45;P.up.add(mesh(new T.OctahedronGeometry(0.035,0),M(gem[(i+j)%3],{roughness:0.05,emissive:gem[(i+j)%3],emissiveIntensity:0.35}),[Math.sin(a)*0.24,y,z+Math.cos(a)*0.24]))}});
+  P.orbs=[0,1].map(i=>{const o=mesh(sph(0.12,14,10),glow(i?0x40e0ff:0xff70ff));o.castShadow=false;root.add(o);return o});
+  // the robe she rests on: a gold-trimmed cloth with a pattern of rays
+  root.add(mesh(new T.TorusGeometry(1.3,0.05,8,48),gold,[0,0.12,0],[Math.PI/2,0,0]));
+  for(let i=0;i<12;i++){const a=i*Math.PI/6;root.add(mesh(box(0.06,0.02,0.4),gold,[Math.sin(a)*1.05,0.125,Math.cos(a)*1.05],[0,a,0]))}
+  const an=root.userData.anim;root.userData.anim=(t,m,w)=>{an(t,m,w);const f=Math.max(0,Math.sin(t*3.1))>0.8?1:0.05;P.tongue.scale.set(1,1,f);
+   P.orbs.forEach((o,i)=>{const a=t*1.6+i*Math.PI;o.position.set(Math.cos(a)*0.9,2.6+Math.sin(t*2+i)*0.25,Math.sin(a)*0.9);o.scale.setScalar(0.85+0.2*Math.sin(t*5+i))})}}
+ else if(id==='jackal'){const b=P.body,h=P.head,n=P.neck;
+  // fur: sandy with darker strokes along the back and a pale belly
+  const fur=tex(256,256,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#7a4a20');g.addColorStop(.45,'#b8803e');g.addColorStop(1,'#e8c890');x.fillStyle=g;x.fillRect(0,0,w,h);
+   x.lineCap='round';for(let i=0;i<900;i++){const X=Math.random()*w,Y=Math.random()*h;x.strokeStyle=Y<h*.5?'rgba(60,34,12,.45)':'rgba(255,236,190,.35)';x.lineWidth=1+Math.random();x.beginPath();x.moveTo(X,Y);x.lineTo(X+3,Y+8+Math.random()*6);x.stroke()}},2,2);
+  const bm=b.children[0].material;bm.map=fur;bm.color.set(0xffffff);bm.needsUpdate=true;
+  for(const s of[-1,1])h.add(mesh(cone(0.08,0.4,4),M(0xe07a8a,{roughness:0.8}),[s*0.17,0.4,-0.02],[-0.15,0,s*0.25]));
+  for(const s of[-1,1])h.add(mesh(cone(0.022,0.1,6),bone,[s*0.07,-0.17,0.62],[Math.PI,0,0]));
+  // a patterned saddle cloth with gold edges and tassels
+  const cloth=tex(128,64,(x,w,h)=>{x.fillStyle='#a81c24';x.fillRect(0,0,w,h);for(let i=0;i<w;i+=16){x.fillStyle='#1d4f9a';x.fillRect(i,0,8,h);x.fillStyle='#ffc63a';x.fillRect(i+8,h*.3,8,h*.4)}});
+  const sc=new T.CylinderGeometry(0.46,0.46,0.85,20,1,true,-1.15,2.3);sc.rotateX(Math.PI/2);b.add(mesh(sc,M(0xffffff,{map:cloth,side:T.DoubleSide,roughness:0.7}),[0,0.02,0]));
+  for(const s of[-1,1]){b.add(mesh(box(0.04,0.04,0.86),gold,[s*0.42,-0.15,0]));for(let i=0;i<4;i++)b.add(mesh(cone(0.03,0.12,6),gold,[s*0.43,-0.24,-0.3+i*0.2],[Math.PI,0,0]))}
+  // a bushier tail with a dark tip
+  const tl=P.tail;tl.add(mesh(cone(0.26,0.7,10),M(0xb8803e),[0,0,-0.35],[-Math.PI/2+0.4,0,0]),mesh(cone(0.16,0.45,10),M(0x241408),[0,-0.25,-1.05],[-Math.PI/2+0.4,0,0]))}
+ else if(id==='mummy'){const b=P.body,h=P.head,wrap=b.children[0].material;
+  // extra bandage wraps at angles round the body, and gaps of shadow between them
+  [[0.35,0.3,0.2],[0.62,-0.25,-0.15],[0.92,0.2,0.25],[1.18,-0.2,0.1]].forEach(([y,rx,rz])=>b.add(mesh(new T.TorusGeometry(0.44,0.04,6,24),wrap,[0,y,0],[Math.PI/2+rx,0,rz])));
+  h.add(mesh(box(0.3,0.05,0.05),M(0x1a1208),[0,0.18,0.32]),mesh(box(0.22,0.035,0.04),glow(0x6aff4a),[0,0.17,0.335]));
+  // a broad collar of bead rows: red, turquoise, gold
+  [[1.5,0.55,0xc02a2a],[1.44,0.58,0x22b5b0],[1.38,0.6,0xffc63a]].forEach(([y,r,c])=>b.add(mesh(new T.TorusGeometry(r,0.035,6,28),M(c,{roughness:0.3,metalness:c==0xffc63a?0.9:0.1}),[0,y,0],[Math.PI/2,0,0])));
+  // torn strips trailing from the arms
+  P.armStrips=[];P.arms.forEach(a=>{for(let i=0;i<2;i++){const g=new T.PlaneGeometry(0.1,0.6,1,4);g.translate(0,-0.3,0);const st=mesh(g,M(0xe8dcc0,{map:wrap.map,side:T.DoubleSide}),[0.06*(i?1:-1),-0.08,0.5+i*0.3]);a.add(st);P.armStrips.push(st)}});
+  const an=root.userData.anim;root.userData.anim=(t,m,w)=>{an(t,m,w);P.armStrips.forEach((st,i)=>{st.rotation.x=0.4+Math.sin(t*4+i)*0.35;st.rotation.z=Math.sin(t*2.7+i*1.3)*0.25})}}
+ else if(id==='croc'){const b=P.body,h=P.head,skin=b.children[0].material;
+  // a scaly hide: rows of square scutes, darker on the back
+  const hide=tex(256,256,(x,w,hh)=>{x.fillStyle='#3a6e40';x.fillRect(0,0,w,hh);for(let r=0;r<hh;r+=16)for(let c=(r/16%2)*8;c<w;c+=16){const v=40+Math.random()*30;x.fillStyle=`hsl(${120+Math.random()*12},38%,${v*0.6}%)`;x.fillRect(c+1,r+1,14,14);
+   x.strokeStyle='rgba(10,30,12,.6)';x.strokeRect(c+1,r+1,14,14)}speck(x,w,hh,80,['#9ccf7a','#1a3a1c'],2.5)},3,3);
+  skin.map=hide;skin.color.set(0xffffff);skin.needsUpdate=true;
+  // a crown of two tall plumes and a glowing sun disc, gold bangles, slit pupils and nostrils
+  for(const s of[-1,1]){h.add(mesh(sph(0.1,10,8),M(0x2f6fd6,{roughness:0.4,metalness:0.3}),[s*0.08,0.78,0.02],[0,0,s*-0.08],[0.6,3.2,0.35]),mesh(box(0.02,0.6,0.02),gold,[s*0.08,0.78,0.06],[0,0,s*-0.08]));
+   h.add(mesh(box(0.016,0.07,0.012),M(0x050505),[s*0.18,0.3,0.27]),mesh(sph(0.035,8,6),M(0x24402a),[s*0.06,0.1,1.25]))}
+  h.add(mesh(new T.CylinderGeometry(0.16,0.16,0.03,20),glow(0xff7a2a),[0,0.62,0.08],[Math.PI/2,0,0]),mesh(new T.TorusGeometry(0.16,0.025,6,24),gold,[0,0.62,0.09]));
+  P.legs.forEach(l=>{const sx=l.position.x>0?1:-1;l.add(mesh(new T.TorusGeometry(0.11,0.03,6,14),gold,[sx*0.3,-0.32,0],[0,Math.PI/2,0]))})}
+}
+
 /* ---------- the heroic pass: bold game-hero proportions and armour ----------
    Bigger heads and paws, gold-trimmed armour, glowing runes and eyes, and a bright rim of light round every
    silhouette so each creature reads clearly from far off. All original designs. */
@@ -149,6 +215,7 @@ function heroic(id,root,P,{T,M,mesh,piv,sph,cyl,cone,glow,gold,k}){
    h.add(mesh(cone(0.028,0.14,6),bone,[s*0.07,0.0,0.4],[Math.PI,0,0]))}
   hd.add(mesh(new T.OctahedronGeometry(0.1,0),glow(0x40e0ff),[0,-0.25,0.64]));
   h.scale.setScalar(1.15);root.userData.top=3.5}
+ detail(id,root,P,{T,M,mesh,piv,sph,cyl,cone,glow,gold,k,box,half,bone});
  // the rim of light that makes every monster stand out against the ground
  const rimC={jackal:0xffb050,mummy:0x9dff7a,croc:0x6af0d0,cobra:0xff7aff}[id];if(!rimC)return;
  const seen=new Set();root.traverse(o=>{const m=o.isMesh&&o.material;if(!m||m.isMeshBasicMaterial||m.transparent||seen.has(m))return;seen.add(m);
