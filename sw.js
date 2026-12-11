@@ -1,7 +1,7 @@
 /* Offline helper for Treasures of the Nile (made by tools/make_pwa.py; do not edit by hand).
    Keeps a copy of every game file so the game opens and plays with no connection. Fonts from Google Fonts are
    kept too, the first time they load. A new version replaces the old copy the next time the game is opened online. */
-const VERSION='a5428beb25d3',CACHE='nile-'+VERSION,FONTS='nile-fonts';
+const VERSION='22e83da6b7b0',CACHE='nile-'+VERSION,FONTS='nile-fonts';
 const FILES=["./", "./Treasures%20of%20the%20Nile.html", "./index.html", "./manifest.webmanifest", "./lib/three/three.bundle.js", "./engine/board3d.js", "./engine/detail3d.js", "./engine/foeview3d.js", "./engine/map3d.js", "./engine/quality3d.js", "./engine/village3d.js", "./engine/villagelife3d.js", "./engine/villagers3d.js", "./themes/nile/board3d.js", "./themes/nile/foes3d.js", "./themes/nile/map3d.js", "./themes/nile/village3d.js", "./icons/apple-touch-icon.png", "./icons/favicon-32.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE&&k!==FONTS).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});

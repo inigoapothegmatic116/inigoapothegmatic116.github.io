@@ -41,6 +41,8 @@ const TIERS=[{dpr:1,shadow:0,shards:5,spark:0},{dpr:1.5,shadow:1024,shards:8,spa
 let R,scene,cam,boardG,canvas,key,flashL,opts,tier,N=8,W=0,cw=0,P=0,tilt=0,FLOOR=-0.1;
 let models={},inst={},trayG=null,traySig='',frameMs=[],lastT=0,raf=0,shakeT=0,shakeA=0,flashT=-9,flashFrom=new T.Vector3(),flashTo=new T.Vector3();
 const st=new WeakMap(),info=new WeakMap(),shards=[],sparks=[];let prevEls=new Set();
+// conveyor belts: one shared tread texture that rolls along every belt; a step of the belt rolls it one cell
+let beltTex=null,beltOff=0,beltPulseT=-9;
 
 /* ---------- start-up: returns false (and the game keeps its flat look) if WebGL is not available ---------- */
 B3.init=function(o){if(!TH)return false;opts=o;N=o.N||8;
@@ -92,7 +94,7 @@ function buildModels(){const M=TH.materials(KIT);
  const halo=glowTex('halo');
  inst.halo=im({geo:new T.PlaneGeometry(2.1,2.1),mats:[additive(halo)]},72,false);inst.halo.receiveShadow=false;inst.halo.renderOrder=2;
  inst.beam=im({geo:new T.BoxGeometry(0.96,0.13,0.06),mats:[new T.MeshBasicMaterial({color:0xfff6d0,transparent:true,opacity:.9,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false})]},72,false);
- inst.ring=im({geo:new T.TorusGeometry(0.4,0.035,8,40),mats:[new T.MeshBasicMaterial({color:0xff7a2a,toneMapped:false})]},72,false);
+ inst.ring=im({geo:new T.TorusGeometry(0.4,0.035,8,40),mats:[new T.MeshBasicMaterial({color:0xffffff,toneMapped:false})]},72,false);
  // shards for shattering charms, and twinkles of light
  inst.shard=im({geo:new T.TetrahedronGeometry(0.13),mats:[new T.MeshStandardMaterial({color:0xffffff,metalness:0.3,roughness:0.15,flatShading:true,envMapIntensity:2})]},420);
  inst.spark=im({geo:new T.PlaneGeometry(1,1),mats:[additive(glowTex('star'))]},40,false);inst.spark.receiveShadow=false;inst.spark.renderOrder=3}
@@ -127,15 +129,18 @@ function buildTray(){if(trayG){boardG.remove(trayG);trayG.traverse(o=>{if(o.geom
    const gr=x.createRadialGradient(X+s/2,Yy+s/2,s*0.15,X+s/2,Yy+s/2,s*0.72);gr.addColorStop(0,'rgba(120,170,255,.18)');gr.addColorStop(.55,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,4,24,.75)');x.fillStyle=gr;x.fillRect(X,Yy,s,s);
    x.fillStyle='rgba(233,185,73,.25)';for(let i=0;i<5;i++){x.beginPath();x.arc(X+((i*37+r*13+c*7)%100)/100*s,Yy+((i*61+r*29+c*17)%100)/100*s,1.6,0,7);x.fill()}}
   (opts.loops?opts.loops():[]).forEach(lp=>lp.cells.forEach(([r,c],i)=>{const[nr,nc]=lp.cells[(i+1)%lp.cells.length],X=c*s,Yy=r*s;
-   if(lp.kind=='belt'){for(let k=0;k<6;k++){x.fillStyle=k%2?'#7c4a22':'#6a3e1c';x.fillRect(X+k*s/6,Yy,s/6,s)}x.strokeStyle='#3a2008';x.lineWidth=5;x.strokeRect(X+3,Yy+3,s-6,s-6)}
+   if(lp.kind=='belt'){x.fillStyle='#24140a';x.fillRect(X,Yy,s,s);return}
    else{const gg=x.createLinearGradient(0,Yy,0,Yy+s);gg.addColorStop(0,'#2a8fd6');gg.addColorStop(1,'#1667b0');x.fillStyle=gg;x.fillRect(X,Yy,s,s);x.fillStyle='rgba(255,255,255,.2)';for(let k=0;k<4;k++)x.fillRect(X+k*s/4,Yy+s*0.2,s/10,s*0.6)}
    x.save();x.translate(X+s/2,Yy+s/2);x.rotate(Math.atan2(nr-r,nc-c));x.strokeStyle=lp.kind=='belt'?'rgba(255,229,138,.85)':'rgba(230,246,255,.85)';x.lineWidth=8;x.lineCap='round';
    x.beginPath();x.moveTo(-s*0.12,-s*0.16);x.lineTo(s*0.08,0);x.lineTo(-s*0.12,s*0.16);x.stroke();x.restore()}))});
  const fm=new T.MeshStandardMaterial({map:floor,roughness:0.32,metalness:0.1,envMapIntensity:0.6});mesh(new T.PlaneGeometry(N,N),fm,0,0,FLOOR,false);
  // ridges between slots and gold studs where they cross; solid stone where the board has no cell
- const rid=[],stud=[],fill=[];
- for(let r=0;r<=N;r++)for(let c=0;c<N;c++)if(!(hole(r-1,c)||r==0)||!(hole(r,c)||r==N))rid.push([c+0.5-half,half-r,0]);
- for(let c=0;c<=N;c++)for(let r=0;r<N;r++)if(!(hole(r,c-1)||c==0)||!(hole(r,c)||c==N))rid.push([c-half,half-r-0.5,1]);
+ const rid=[],stud=[],fill=[],bl=new Set(),beltCells=[];
+ (opts.loops?opts.loops():[]).forEach(lp=>{if(lp.kind!='belt')return;const n=lp.cells.length;lp.cells.forEach(([r,c],i)=>{const[nr,nc]=lp.cells[(i+1)%n];beltCells.push([r,c,nr,nc]);
+  bl.add(Math.min(r*N+c,nr*N+nc)+'|'+Math.max(r*N+c,nr*N+nc))})});
+ const joined=(a,b)=>bl.has(Math.min(a,b)+'|'+Math.max(a,b));
+ for(let r=0;r<=N;r++)for(let c=0;c<N;c++)if((!(hole(r-1,c)||r==0)||!(hole(r,c)||r==N))&&!(r>0&&r<N&&joined((r-1)*N+c,r*N+c)))rid.push([c+0.5-half,half-r,0]);
+ for(let c=0;c<=N;c++)for(let r=0;r<N;r++)if((!(hole(r,c-1)||c==0)||!(hole(r,c)||c==N))&&!(c>0&&c<N&&joined(r*N+c-1,r*N+c)))rid.push([c-half,half-r-0.5,1]);
  for(let r=0;r<=N;r++)for(let c=0;c<=N;c++)stud.push([c-half,half-r]);
  for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(hole(r,c))fill.push([c+0.5-half,half-r-0.5]);
  const rh2=0.17,ridM=new T.InstancedMesh(new T.BoxGeometry(1.06,0.13,rh2),Y.ridge,Math.max(1,rid.length));ridM.userData.cs=true;ridM.castShadow=tier>0;ridM.receiveShadow=true;
@@ -144,6 +149,13 @@ function buildTray(){if(trayG){boardG.remove(trayG);trayG.traverse(o=>{if(o.geom
  const studM=new T.InstancedMesh(new T.CylinderGeometry(0.06,0.07,0.05,10).rotateX(Math.PI/2),Y.stud,stud.length);
  stud.forEach(([x,y],i)=>studM.setMatrixAt(i,m4.compose(new T.Vector3(x,y,FLOOR+rh2+0.02),q.identity(),one)));g.add(studM);
  if(fill.length){const fM=new T.InstancedMesh(new T.BoxGeometry(1,1,rh2),Y.slab,fill.length);fM.receiveShadow=true;fill.forEach(([x,y],i)=>fM.setMatrixAt(i,m4.compose(new T.Vector3(x,y,FLOOR+rh2/2),q.identity(),one)));g.add(fM)}
+ // belt treads: dark leather slats with a gold arrow, turned to face the way each cell travels
+ if(beltCells.length){if(!beltTex)beltTex=canvasTex(256,256,(x,w)=>{x.fillStyle='#4a2a12';x.fillRect(0,0,w,w);
+   for(let k=0;k<4;k++){const X=k*w/4;const gr=x.createLinearGradient(X,0,X+w/4,0);gr.addColorStop(0,'#8a5428');gr.addColorStop(.45,'#6e4020');gr.addColorStop(.9,'#3a200c');gr.addColorStop(1,'#1e1006');x.fillStyle=gr;x.fillRect(X+2,10,w/4-4,w-20)}
+   x.fillStyle='#c8902e';x.fillRect(0,0,w,9);x.fillRect(0,w-9,w,9);x.fillStyle='#ffe08a';for(let k=0;k<8;k++){x.beginPath();x.arc(k*w/8+w/16,4.5,2.6,0,7);x.arc(k*w/8+w/16,w-4.5,2.6,0,7);x.fill()}
+   x.strokeStyle='rgba(255,214,110,.9)';x.lineWidth=14;x.lineCap='round';x.lineJoin='round';x.beginPath();x.moveTo(w*0.36,w*0.28);x.lineTo(w*0.6,w*0.5);x.lineTo(w*0.36,w*0.72);x.stroke()},{repeatX:1,repeatY:1});
+  const tm=new T.MeshStandardMaterial({map:beltTex,roughness:0.55,metalness:0.15,envMapIntensity:0.7}),tg=new T.PlaneGeometry(1,0.94);
+  beltCells.forEach(([r,c,nr,nc])=>{const m=mesh(tg,tm,c+0.5-half,half-r-0.5,FLOOR+0.004,false);m.castShadow=false;m.rotation.z=Math.atan2(-(nr-r),nc-c)})}
  // the raised rim: painted band on top, carved stone sides, gold trim along the inside edge
  const rimMats=[Y.rimSide,Y.rimSide,Y.rimSide,Y.rimSide,Y.rim,Y.rimSide],rz=(FLOOR-0.25+rh)/2,rd=rh-(FLOOR-0.25);
  [[0,half+rw/2,0],[0,-half-rw/2,0],[-half-rw/2,0,1],[half+rw/2,0,1]].forEach(([x,y,v])=>{const m=mesh(new T.BoxGeometry(size,rw,rd),rimMats,x,y,rz);if(v)m.rotation.z=Math.PI/2;
@@ -160,7 +172,11 @@ function colOf(o){if(o.t>=0&&o.s!=3)return TH.gemColors[o.t];if(o.s==3)return 0x
 function add(name,x,y,z,rx,ry,rz,sx,sy,sz,col){const m=inst[name];if(!m||m.count>=m.instanceMatrix.count)return;
  _q.setFromEuler(_e.set(rx,ry,rz));m.setMatrixAt(m.count,_m.compose(_p.set(x,y,z),_q,_s.set(sx,sy,sz)));m.setColorAt(m.count,col||WHITE);m.count++}
 
-function sync(t,dt){for(const k in inst)if(k!='shard'&&k!='spark')inst[k].count=0;
+B3.beltPulse=function(){beltPulseT=performance.now();kick()};
+function rollBelts(dt){if(!beltTex)return;const e=(performance.now()-beltPulseT)/420;
+ // a slow idle creep, and one whole cell during a belt step (the charms slide the same distance)
+ beltOff+=dt*0.12+(e>=0&&e<1?dt/0.42*(Math.PI/2)*Math.sin(Math.PI*e):0);beltTex.offset.x=-beltOff}
+function sync(t,dt){rollBelts(dt);for(const k in inst)if(k!='shard'&&k!='spark')inst[k].count=0;
  const sand=opts.sand?opts.sand():null,half=N/2,tl=TIERS[tier];
  for(const o of opts.tiles())if(o&&o.el)info.set(o.el,o);
  // sand beds under the charms
@@ -178,7 +194,7 @@ function sync(t,dt){for(const k in inst)if(k!='shard'&&k!='spark')inst[k].count=
   const popping=el.classList.contains('popping');
   if(popping){if(sx>1.15)s.peak=true;if((s.peak&&sx<0.95)||op<0.5||(!s.peak&&sx<0.6)){shatter(s,o);s.gone=true;continue}}
   else if(op<0.05)continue;
-  const x=col+0.5-half,y=half-row-0.5;
+  let x=col+0.5-half,y=half-row-0.5;
   if(s.px!=null){s.vx=s.vx*0.6+(x-s.px)*0.4;s.vy=s.vy*0.6+(y-s.py)*0.4}s.px=x;s.py=y;
   const fx=Math.abs(col-Math.round(col)),fy=Math.abs(row-Math.round(row)),moving=fx>0.004||fy>0.004;
   const rr=Math.min(N-1,Math.max(0,Math.round(row))),cc=Math.min(N-1,Math.max(0,Math.round(col))),sl=sand&&sand[rr]?sand[rr][cc]||0:0;
@@ -190,7 +206,8 @@ function sync(t,dt){for(const k in inst)if(k!='shard'&&k!='spark')inst[k].count=
   rx+=-s.vy*2.2;ry+=s.vx*2.2;
   if(!moving&&!popping){z+=0.025*Math.sin(t*1.7+s.ph);rx+=0.07*Math.sin(t*1.1+s.ph);ry+=0.07*Math.cos(t*0.9+s.ph*1.3)}
   if(sel){z+=0.14+0.03*Math.sin(t*8);b=1.3}
-  if(hint)b=1.15+0.3*(0.5+0.5*Math.sin(t*7.5));
+  // a hint: the two charms glow, rise and lean toward each other to show the swap
+  if(hint){const w=Math.max(0,Math.sin(t*4));b=1.02+0.08*(0.5+0.5*Math.sin(t*5));x+=(+el.dataset.hx||0)*0.11*w*w;y-=(+el.dataset.hy||0)*0.11*w*w;z+=0.06*w}
   const special=o.s>0&&o.s<5||o.s==6;
   if(special)b=Math.max(b,1.12+0.22*(0.5+0.5*Math.sin(t*4+s.ph)));
   if(popping)b=1+Math.max(0,sx-1)*3;
@@ -200,9 +217,15 @@ function sync(t,dt){for(const k in inst)if(k!='shard'&&k!='spark')inst[k].count=
   add(k,x,Y,z,rx,ry,rz,sx,sy,sz,_c);
   s.lx=x;s.ly=Y;s.lz=z;
   if(o.lock)add('wrap',x,Y,z-0.02,0,0,0,1,1,1);
+  if(hint&&!popping){_c.setRGB(1,0.78,0.3).multiplyScalar(0.28+0.12*Math.sin(t*4));add('halo',x,Y,FLOOR+0.17,0,0,-t*0.6,0.9,0.9,1,_c);
+   if(Math.random()<dt*4&&sparks.length<40)sparks.push({x:x+(Math.random()-.5)*0.85,y:Y+(Math.random()-.5)*0.85,z:z+0.25+Math.random()*0.35,life:0.6,max:0.6,r:Math.random()*3,big:1})}
+  // a mystery charm: a rainbow ring that wobbles round it, a shifting glow and the odd twinkle
+  if(o.s==8&&!popping){_c.setHSL((t*0.3+s.ph)%1,1,0.55);add('halo',x,Y,FLOOR+0.17,0,0,t,1.0,1.0,1,_c);
+   _c.setHSL((t*0.3+s.ph+0.5)%1,1,0.62);add('ring',x,Y,z+0.2,0.55*Math.sin(t*1.7+s.ph),0.55*Math.cos(t*1.3+s.ph),t*3,1.1,1.1,1,_c);
+   if(Math.random()<dt*2.5&&sparks.length<40)sparks.push({x:x+(Math.random()-.5)*0.7,y:Y+(Math.random()-.5)*0.7,z:z+0.3,life:0.5,max:0.5,r:Math.random()*3})}
   if(special&&!popping){const gc=TH.specialGlow[o.s]||0xffffff,p=1.1+0.5*Math.sin(t*4+s.ph);_c.set(gc).multiplyScalar(p);add('halo',x,Y,FLOOR+0.17,0,0,t*0.3,1,1,1,_c);
    if(o.s==1||o.s==2){_c.setRGB(1,0.85,0.55).multiplyScalar(0.45+0.3*Math.sin(t*6+s.ph));const a=o.s==2?Math.PI/2:0;add('beam',x,Y,z+0.16,0,0,a,1.05,0.7,1,_c);add('beam',x,Y,z+0.14,0,0,a,1.1,2.2,0.4,_c.multiplyScalar(0.22))}
-   if(o.s==4){_c.setScalar(0.8+0.4*Math.sin(t*5));add('ring',x,Y,z+0.18,0.35*Math.sin(t*2),0.35*Math.cos(t*2),t*2,1+0.05*Math.sin(t*6),1+0.05*Math.sin(t*6),1,_c)}}}
+   if(o.s==4){_c.setHex(0xff7a2a).multiplyScalar(0.8+0.4*Math.sin(t*5));add('ring',x,Y,z+0.18,0.35*Math.sin(t*2),0.35*Math.cos(t*2),t*2,1+0.05*Math.sin(t*6),1+0.05*Math.sin(t*6),1,_c)}}}
  // a charm that vanished before its pop finished still breaks apart
  for(const el of prevEls)if(!now.has(el)){const s=st.get(el),o=info.get(el);if(s&&o&&!s.gone&&el.classList.contains('popping')&&s.lx!=null){shatter(s,o);s.gone=true}}
  prevEls=now;
@@ -215,7 +238,7 @@ function sync(t,dt){for(const k in inst)if(k!='shard'&&k!='spark')inst[k].count=
  const sp=inst.spark;sp.count=0;
  if(tl.spark&&Math.random()<dt*6&&sparks.length<tl.spark){const list=opts.tiles().filter(o=>o&&o.t>=0);const o=list[Math.floor(Math.random()*list.length)];const s=o&&st.get(o.el);
   if(s&&s.lx!=null&&!s.gone)sparks.push({x:s.lx+(Math.random()-.5)*0.4,y:s.ly+(Math.random()-.2)*0.35,z:s.lz+0.38,life:0.55,max:0.55,r:Math.random()*3})}
- for(let i=sparks.length-1;i>=0;i--){const p=sparks[i];p.life-=dt;if(p.life<=0){sparks.splice(i,1);continue}const k=Math.sin(Math.PI*(1-p.life/p.max))*0.32;add('spark',p.x,p.y,p.z,0,0,p.r+t,k,k,k)}
+ for(let i=sparks.length-1;i>=0;i--){const p=sparks[i];p.life-=dt;if(p.life<=0){sparks.splice(i,1);continue}const k=Math.sin(Math.PI*(1-p.life/p.max))*(p.big?0.34:0.32);add('spark',p.x,p.y,p.z,0,0,p.r+t,k,k,k)}
  for(const k in inst){const m=inst[k];m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}}
 
 function shatter(s,o){if(s.lx==null)return;const big=o.s>0&&o.s<5,n=Math.round(TIERS[tier].shards*(big?1.8:1)),col=colOf(o);
