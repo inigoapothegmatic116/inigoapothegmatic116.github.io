@@ -83,7 +83,7 @@ main{display:grid;grid-template-columns:auto minmax(300px,410px);gap:28px;justif
 @keyframes hintg{from{background:#ffe58a14;box-shadow:0 0 6px 1px #ffe58a55,inset 0 0 6px 1px #ffe58a44}to{background:#ffe58a3a;box-shadow:0 0 22px 6px #ffe58acc,inset 0 0 16px 4px #fff3b0aa}}
 .tile.hint{animation:none;background:none;box-shadow:none}
 .tile.hint:not(.bomb):not(.lh):not(.lv)::after{content:"";position:absolute;inset:8%;border-radius:30%;pointer-events:none;z-index:3;
- background:linear-gradient(135deg,#fff0 42%,#fff9 50%,#fff0 58%) no-repeat;background-size:300% 300%;animation:hglint 1.45s ease-in-out infinite}
+ background:linear-gradient(135deg,#fff0 44%,#fff6 50%,#fff0 56%) no-repeat;background-size:300% 300%;animation:hglint 2.2s ease-in-out infinite}
 @keyframes hglint{0%{background-position:100% 100%;opacity:0}8%{opacity:1}38%{background-position:0 0;opacity:1}40%,100%{background-position:0 0;opacity:0}}
 .gl3d #board .tile.hint:not(.bomb):not(.lh):not(.lv)::after{display:none}
 @keyframes bob{from{transform:scale(1.02)}to{transform:scale(1.16) rotate(5deg)}}
@@ -592,6 +592,13 @@ header{position:relative;padding-right:calc(max(4vw,16px) + 170px)}header .kit{p
 .btns button.mini:is(#hintB,#undoB,#restartB,#musB,#gfxB,#howB):disabled{opacity:.35}
 .btns button#musB.mini{--a:#34466e;--b:#17223e;--e:#9fb4e0}
 @media (max-width:560px){.btns .minis{gap:6px;flex-wrap:nowrap}.btns button.mini:is(#hintB,#undoB,#restartB,#musB,#gfxB,#howB){width:40px;height:40px;min-height:40px}.btns button.mini:is(#hintB,#undoB,#restartB,#musB,#gfxB,#howB)::before{font-size:18px;line-height:36px}}
+
+/* ---------- buried jars show through the sand like a shadow under the charms ---------- */
+.urnsh{position:absolute;width:12.5%;z-index:0;pointer-events:none;display:flex;align-items:center;justify-content:center}
+.urnsh svg{width:86%;height:92%;filter:brightness(0) blur(1px);opacity:.5}
+.gl3d .urnsh{display:none}
+.urnbox:not(.found) svg{opacity:0}
+.urnbox{border-width:2px;border-color:#fff3c0bb}
 </style>
 </head>
 <body>
@@ -1024,10 +1031,11 @@ function buildSand(){const tr=(r,c)=>`translate(${c*100}%,${r*100}%)`,add=(cls,r
  if(catLvl)for(let c=0;c<N;c++){const e=document.createElement('div');e.className='exit';e.style.left=c*12.5+'%';e.style.top=((exitR[c]+1)*12.5-5)+'%';B.appendChild(e)}}
 function drawSand(r,c){const e=$('s'+r+'_'+c);if(e)e.dataset.l=sand[r]?.[c]||0}
 function hitSand(r,c){if(sand[r]&&sand[r][c]>0){sand[r][c]--;dec('sand');drawSand(r,c);if(urns.length)checkUrns()}}
-function buildUrns(){urns.forEach(u=>{u.el=null;if(u.found)return;const c=u.cells[0]&7,r0=Math.min(...u.cells.map(i=>i>>3));
+function buildUrns(){B.querySelectorAll('.urnsh').forEach(e=>e.remove());urns.forEach(u=>{u.el=null;u.sh=null;if(u.found)return;const c=u.cells[0]&7,r0=Math.min(...u.cells.map(i=>i>>3));
  const e=document.createElement('div');e.className='urnbox';e.style.left=c*12.5+'%';e.style.top=r0*12.5+'%';e.style.height=u.cells.length*12.5+'%';
- e.innerHTML=URNI;B.appendChild(e);u.el=e})}
-function checkUrns(){for(const u of urns){if(u.found||!u.cells.every(i=>sand[i>>3][i&7]<=0))continue;u.found=true;dec('urn');SFX.chime();
+ e.innerHTML=URNI;B.appendChild(e);u.el=e;
+ const sh=document.createElement('div');sh.className='urnsh';sh.style.left=e.style.left;sh.style.top=e.style.top;sh.style.height=e.style.height;sh.innerHTML=URNI;B.appendChild(sh);u.sh=sh})}
+function checkUrns(){for(const u of urns){if(u.found||!u.cells.every(i=>sand[i>>3][i&7]<=0))continue;u.found=true;dec('urn');SFX.chime();if(u.sh){u.sh.remove();u.sh=null}
  if(u.el){const e=u.el;e.classList.add('found');const rc=e.getBoundingClientRect();burst(rc.left+rc.width/2,rc.top+rc.height/2,'#ffe58a',36,5,55,.08,5);setTimeout(()=>e.remove(),1300)}}}
 function swapG(a,b,ms=SW,back){const ra=a.r,ca=a.c,rb=b.r,cb=b.c;g[ra][ca]=b;g[rb][cb]=a;
  const ease=back?'cubic-bezier(.3,1.45,.55,1)':undefined;a.el.classList.add('up');slide(b,ra,ca,ms,ease);slide(a,rb,cb,ms,ease);
@@ -1861,6 +1869,7 @@ if(location.protocol==='file:')window.__nile={get:()=>({moves,score,need:{...nee
 newBoard();hud();bhud();ub();
 if(window.Quality3D)Quality3D.start(K);
 if(window.Board3D&&Board3D.init&&!/[?&]flat\b/.test(location.search))Board3D.init({board:B,frame:B.parentElement,N,tiles:()=>tiles(),sand:()=>sand,isHole,loops:()=>loops,
+ buried:()=>urns.filter(u=>!u.found).map(u=>u.cells),wanted:()=>Object.keys(need).filter(t=>/^\d+$/.test(t)&&need[t]>0).map(Number),
  active:()=>VIL.hidden&&JRN.hidden&&B.offsetParent!==null,
  signature:()=>N+'|'+hole.map(r=>r?r.map(Number).join(''):'').join('/')+'|'+loops.map(l=>l.kind+l.cells.join(';')).join(',')});
 seenUnlock=unlocked;

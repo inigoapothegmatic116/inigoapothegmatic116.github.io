@@ -16,6 +16,18 @@ const THEME3D={
  sandCol:[0,0xd9a24e,0xa8691f,0x7a4512],
  gemColors:[0x5aa0ff,0xffd54a,0xff7ab8,0xffb347,0xff5a4a,0x5fe39a],
  specialGlow:{1:0xffe7a0,2:0xffe7a0,3:0xd8c8ff,4:0xff6a1a,6:0xffe58a},
+ // a buried jar seen through the sand: a soft dark silhouette with a faint golden outline, its bands a little lighter
+ buried:{color:0x1c0c02,opacity:0.78,edge:0xffd27a,edgeI:0.55,draw(x,w,h,edge){const s=Math.min(w*0.98,h/1.55),cx=w/2,top=(h-s*1.55)/2;x.save();
+  const body=()=>{x.beginPath();x.moveTo(cx-s*0.19,top+s*0.14);x.lineTo(cx+s*0.19,top+s*0.14);x.lineTo(cx+s*0.17,top+s*0.3);
+   x.bezierCurveTo(cx+s*0.66,top+s*0.4,cx+s*0.54,top+s*1.4,cx+s*0.2,top+s*1.5);x.lineTo(cx-s*0.2,top+s*1.5);
+   x.bezierCurveTo(cx-s*0.54,top+s*1.4,cx-s*0.66,top+s*0.4,cx-s*0.17,top+s*0.3);x.closePath()};
+  x.fillStyle=x.strokeStyle='#fff';
+  if(edge){x.shadowColor='#fff';x.shadowBlur=s*0.06;x.lineWidth=s*0.035;body();x.stroke();x.strokeRect(cx-s*0.27,top+s*0.05,s*0.54,s*0.09);
+   for(const sd of[-1,1]){x.beginPath();x.arc(cx+sd*s*0.36,top+s*0.42,s*0.11,0,7);x.stroke()}x.restore();return}
+  x.shadowColor='#fff';x.shadowBlur=s*0.07;body();x.fill();x.fillRect(cx-s*0.27,top+s*0.05,s*0.54,s*0.09);
+  for(const sd of[-1,1]){x.lineWidth=s*0.06;x.beginPath();x.arc(cx+sd*s*0.36,top+s*0.42,s*0.11,0,7);x.stroke()}
+  x.shadowBlur=0;x.globalCompositeOperation='destination-out';x.fillStyle='rgba(0,0,0,.4)';
+  x.fillRect(cx-s*0.6,top+s*0.62,s*1.2,s*0.06);x.fillRect(cx-s*0.6,top+s*1.15,s*1.2,s*0.06);x.restore()}},
 
  materials(k){const T=k.THREE;
   const gem=(c,o={})=>new T.MeshPhysicalMaterial(Object.assign({color:c,metalness:0.05,roughness:0.07,clearcoat:1,clearcoatRoughness:0.04,

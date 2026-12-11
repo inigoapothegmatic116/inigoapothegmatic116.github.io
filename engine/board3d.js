@@ -40,7 +40,7 @@ const TIERS=[{dpr:1,shadow:0,shards:5,spark:0},{dpr:1.5,shadow:1024,shards:8,spa
 
 let R,scene,cam,boardG,canvas,key,flashL,opts,tier,N=8,W=0,cw=0,P=0,tilt=0,FLOOR=-0.1;
 let models={},inst={},trayG=null,traySig='',frameMs=[],lastT=0,raf=0,shakeT=0,shakeA=0,flashT=-9,flashFrom=new T.Vector3(),flashTo=new T.Vector3();
-const st=new WeakMap(),info=new WeakMap(),shards=[],sparks=[];let prevEls=new Set();
+const st=new WeakMap(),info=new WeakMap(),shards=[],sparks=[],glints=new Map();let prevEls=new Set();
 // conveyor belts: one shared tread texture that rolls along every belt; a step of the belt rolls it one cell
 let beltTex=null,beltOff=0,beltPulseT=-9;
 
@@ -92,12 +92,19 @@ function buildModels(){const M=TH.materials(KIT);
  inst.sand.castShadow=false;
  // overlays for special charms: a soft halo, light bars for line charms, a fiery ring for bombs
  const halo=glowTex('halo');
- inst.halo=im({geo:new T.PlaneGeometry(2.1,2.1),mats:[additive(halo)]},72,false);inst.halo.receiveShadow=false;inst.halo.renderOrder=2;
- inst.beam=im({geo:new T.BoxGeometry(0.96,0.13,0.06),mats:[new T.MeshBasicMaterial({color:0xfff6d0,transparent:true,opacity:.9,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false})]},72,false);
+ inst.halo=im({geo:new T.PlaneGeometry(2.1,2.1),mats:[additive(halo)]},140,false);inst.halo.receiveShadow=false;inst.halo.renderOrder=2;
+ inst.beam=im({geo:new T.BoxGeometry(0.96,0.13,0.06),mats:[new T.MeshBasicMaterial({color:0xfff6d0,transparent:true,opacity:.9,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false})]},110,false);
  inst.ring=im({geo:new T.TorusGeometry(0.4,0.035,8,40),mats:[new T.MeshBasicMaterial({color:0xffffff,toneMapped:false})]},72,false);
  // shards for shattering charms, and twinkles of light
  inst.shard=im({geo:new T.TetrahedronGeometry(0.13),mats:[new T.MeshStandardMaterial({color:0xffffff,metalness:0.3,roughness:0.15,flatShading:true,envMapIntensity:2})]},420);
- inst.spark=im({geo:new T.PlaneGeometry(1,1),mats:[additive(glowTex('star'))]},40,false);inst.spark.receiveShadow=false;inst.spark.renderOrder=3}
+ inst.spark=im({geo:new T.PlaneGeometry(1,1),mats:[additive(glowTex('star'))]},40,false);inst.spark.receiveShadow=false;inst.spark.renderOrder=3;
+ // things still buried under the charms show through as a soft dark shape, like a shadow in the sand
+ if(TH.buried){const Bd=TH.buried,mk=(w,h,uv0,uv1,edge)=>{const geo=new T.PlaneGeometry(1,1),a=geo.attributes.uv;for(let i=0;i<a.count;i++)a.setY(i,uv0+a.getY(i)*(uv1-uv0));
+   const map=canvasTex(w,h,(x,W,H)=>Bd.draw(x,W,H,edge)),mat=edge?additive(map,new T.Color(Bd.edge).multiplyScalar(Bd.edgeI||0.5))
+    :new T.MeshBasicMaterial({map,color:Bd.color||0x000000,transparent:true,opacity:Bd.opacity||0.5,depthWrite:false,toneMapped:false});
+   const m=im({geo,mats:[mat]},16,false);m.receiveShadow=false;m.renderOrder=1;return m};
+  inst.bur1=mk(128,128,0,1);inst.burTop=mk(128,256,0.5,1);inst.burBot=mk(128,256,0,0.5);
+  if(Bd.edge){inst.bur1e=mk(128,128,0,1,1);inst.burTope=mk(128,256,0.5,1,1);inst.burBote=mk(128,256,0,0.5,1)}}}
 
 /* ---------- sizes: the canvas sits centred on the board, a bit larger, with a matching camera ---------- */
 function layout(){const b=opts.board;W=b.clientWidth;if(!W)return;cw=W/N;tilt=(TH.tilt||20)*Math.PI/180;P=W*2.3;
@@ -181,6 +188,12 @@ function sync(t,dt){rollBelts(dt);for(const k in inst)if(k!='shard'&&k!='spark')
  for(const o of opts.tiles())if(o&&o.el)info.set(o.el,o);
  // sand beds under the charms
  if(sand)for(let r=0;r<N;r++)for(let c=0;c<N;c++){const l=sand[r]&&sand[r][c];if(l>0){_c.set(TH.sandCol[Math.min(3,l)]);add('sand',c+0.5-half,half-r-0.5,FLOOR,0,0,0,1,1,TH.sandH[Math.min(3,l)]/0.12,_c)}}
+ if(inst.bur1&&opts.buried){const lvl=i=>{const l=sand&&sand[i>>3]?sand[i>>3][i&7]||0:0;return FLOOR+TH.sandH[Math.min(3,l)]+0.008};
+  for(const cs of opts.buried()){const c=cs[0]&7,rs=cs.map(i=>i>>3).sort((a,b)=>a-b),x=c+0.5-half;
+   for(const e of inst.bur1e?['','e']:['']){
+    if(cs.length==1)add('bur1'+e,x,half-rs[0]-0.5,lvl(cs[0])+(e?0.002:0),0,0,0,0.98,0.98,1);
+    else{const top=rs[0]*8+c,bot=rs[1]*8+c;add('burTop'+e,x,half-rs[0]-0.5,lvl(top)+(e?0.002:0),0,0,0,0.98,1,1);add('burBot'+e,x,half-rs[1]-0.5,lvl(bot)+(e?0.002:0),0,0,0,0.98,1,1)}}}}
+ const want=opts.wanted?new Set(opts.wanted()):null;
  const els=opts.board.getElementsByClassName('tile'),now=new Set();
  for(let i=0;i<els.length;i++){const el=els[i],o=info.get(el);if(!o)continue;now.add(el);
   let s=st.get(el);if(!s){s={ph:Math.random()*6.28,peak:false,gone:false,px:null,py:null,vx:0,vy:0};st.set(el,s)}
@@ -207,8 +220,8 @@ function sync(t,dt){rollBelts(dt);for(const k in inst)if(k!='shard'&&k!='spark')
   if(!moving&&!popping){z+=0.025*Math.sin(t*1.7+s.ph);rx+=0.07*Math.sin(t*1.1+s.ph);ry+=0.07*Math.cos(t*0.9+s.ph*1.3)}
   if(sel){z+=0.14+0.03*Math.sin(t*8);b=1.3}
   // a hint is just a glint: every so often a streak of light sweeps diagonally across the two charms
-  const hc=(t*0.7)%1,he=hc/0.38,hOn=hint&&hc<0.38;
-  if(hOn)b=1+0.14*Math.sin(Math.PI*he);
+  const hc=(t*0.45)%1,he=hc/0.3,hOn=hint&&hc<0.3;
+  if(hOn)b=1+0.05*Math.sin(Math.PI*he);
   const special=o.s>0&&o.s<5||o.s==6;
   if(special)b=Math.max(b,1.12+0.22*(0.5+0.5*Math.sin(t*4+s.ph)));
   if(popping)b=1+Math.max(0,sx-1)*3;
@@ -219,9 +232,14 @@ function sync(t,dt){rollBelts(dt);for(const k in inst)if(k!='shard'&&k!='spark')
   s.lx=x;s.ly=Y;s.lz=z;
   if(o.lock)add('wrap',x,Y,z-0.02,0,0,0,1,1,1);
   if(hOn&&!popping){const d=(he-0.5)*0.9,L=2*Math.sqrt(Math.max(0.01,0.17-d*d)),k=Math.sin(Math.PI*he);
-   _c.setRGB(1,0.96,0.82).multiplyScalar(0.6*k);add('beam',x+d*0.707,Y+d*0.707,z+0.5,0,0,-Math.PI/4,L/0.96,0.45,1,_c);
-   _c.multiplyScalar(0.35);add('beam',x+d*0.707,Y+d*0.707,z+0.48,0,0,-Math.PI/4,L/0.96,1.5,0.5,_c);
-   const cid=Math.floor(t*0.7);if(he>0.82&&s.hsc!==cid&&sparks.length<40){s.hsc=cid;sparks.push({x:x+0.24,y:Y+0.24,z:z+0.5,life:0.45,max:0.45,r:0.4,big:1})}}
+   _c.setRGB(1,0.96,0.84).multiplyScalar(0.4*k);add('beam',x+d*0.707,Y+d*0.707,z+0.5,0,0,-Math.PI/4,L/0.96,0.4,1,_c)}
+  // now and then a sideways shine runs across a random charm, the same strength as the hint's
+  if(!hint&&!moving&&!popping&&o.t>=0&&o.s==0&&!glints.has(el)&&Math.random()<dt*0.022)glints.set(el,t);
+  const g0=glints.get(el);
+  if(g0!=null){const e=(t-g0)/0.5;if(e>=1||e<0||popping||hint)glints.delete(el);
+   else{const d=(e-0.5)*0.9,L=2*Math.sqrt(Math.max(0.01,0.17-d*d)),k=Math.sin(Math.PI*e);_c.setRGB(1,0.97,0.88).multiplyScalar(0.4*k);add('beam',x+d,Y,z+0.5,0,0,Math.PI/2,L/0.96,0.4,1,_c)}}
+  // the charms a goal still needs sit on a soft glow of their own colour
+  if(want&&want.has(o.t)&&o.s==0&&!popping){_c.set(TH.gemColors[o.t]).multiplyScalar(0.45);add('halo',x,Y,FLOOR+TH.sandH[Math.min(3,sl)]+0.012,0,0,0,0.56,0.56,1,_c)}
   // a mystery charm: a rainbow ring that wobbles round it, a shifting glow and the odd twinkle
   if(o.s==8&&!popping){_c.setHSL((t*0.3+s.ph)%1,1,0.55);add('halo',x,Y,FLOOR+0.17,0,0,t,1.0,1.0,1,_c);
    _c.setHSL((t*0.3+s.ph+0.5)%1,1,0.62);add('ring',x,Y,z+0.2,0.55*Math.sin(t*1.7+s.ph),0.55*Math.cos(t*1.3+s.ph),t*3,1.1,1.1,1,_c);
