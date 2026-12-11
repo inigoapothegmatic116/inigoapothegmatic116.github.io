@@ -535,6 +535,12 @@ header{position:relative;padding-right:calc(max(4vw,16px) + 170px)}header .kit{p
  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:spin 2.4s linear infinite;filter:drop-shadow(0 0 6px #fff8)}
 .tile.odd::after{content:"?";position:absolute;right:4%;top:0;font:900 16px system-ui,sans-serif;color:#fff;text-shadow:0 0 6px #c9a0ff,0 1px 2px #000}
 .gl3d #board .tile.odd::before,.gl3d #board .tile.odd::after{display:none}
+
+.chests button.has3d>svg{display:none}
+.chests canvas.chest3d{width:156px;height:136px;display:block;filter:drop-shadow(0 8px 10px #0009)}
+.chests button.has3d{background:radial-gradient(ellipse at 50% 40%,#ffd36a22,#0000 70%),#0b1730;padding:6px 10px 10px}
+.chests button.has3d.opened{background:radial-gradient(ellipse at 50% 35%,#ffd36a55,#0000 70%),#0b1730}
+@media (max-width:560px){.chests canvas.chest3d{width:124px;height:108px}.chests button{min-width:120px}}
 </style>
 </head>
 <body>
@@ -643,6 +649,8 @@ header{position:relative;padding-right:calc(max(4vw,16px) + 170px)}header .kit{p
 <script src="engine/villagers3d.js"></script>
 <script src="engine/village3d.js"></script>
 <script src="engine/foeview3d.js"></script>
+<script src="themes/nile/chest3d.js"></script>
+<script src="engine/chest3d.js"></script>
 <script>
 {
 const N=8,NAMES=['scarabs','ankhs','lotus flowers','pyramids','sun discs','emeralds'];
@@ -1150,14 +1158,14 @@ function outOfMoves(){const rl=lostOnce||battle?'':raceStep(false);lostOnce=true
 const CHEST={wood:['#a8692a','#c98a3a','#e9b949'],gold:['#e9b949','#ffe08a','#a86d00'],monster:['#4a2260','#6e3a8a','#9dff8a']};
 function chestSVG(k,open){const[b,l,band]=CHEST[k];
  return `<svg viewBox="0 0 100 80">${open?'<ellipse cx="50" cy="36" rx="40" ry="14" fill="#fff7a8" opacity=".9"/><path d="M50 30 28 2M50 30V0M50 30 72 2" stroke="#fff7a8" stroke-width="4" opacity=".8"/>':''}<rect x="10" y="36" width="80" height="38" rx="4" fill="${b}" stroke="#2a1404" stroke-width="3"/>${open?`<path d="M10 30q0-26 40-26t40 26Z" transform="translate(0 -10) rotate(-12 10 30)" fill="${l}" stroke="#2a1404" stroke-width="3"/>`:`<path d="M10 36q0-26 40-26t40 26Z" fill="${l}" stroke="#2a1404" stroke-width="3"/><path d="M30 14v22M70 14v22" stroke="${band}" stroke-width="6"/>`}<path d="M30 36v38M70 36v38" stroke="${band}" stroke-width="6"/><rect x="43" y="32" width="14" height="16" rx="3" fill="${band}" stroke="#2a1404" stroke-width="2"/></svg>`}
-function chestsHTML(){return pendingChests.length?`<div class="chests">${pendingChests.map((k,i)=>`<button data-go="chest" data-n="${i}" id="ch${i}">${chestSVG(k)}<span>Open ${k=='gold'?'golden chest':k=='monster'?'monster chest':'chest'}</span></button>`).join('')}</div>`:''}
+function chestsHTML(){return pendingChests.length?`<div class="chests">${pendingChests.map((k,i)=>`<button data-go="chest" data-n="${i}" id="ch${i}" data-k="${k}">${chestSVG(k)}<span>Open ${k=='gold'?'golden chest':k=='monster'?'monster chest':'chest'}</span></button>`).join('')}</div>`:''}
 function openChest(i){const k=pendingChests[i],el=$('ch'+i);if(!k||!el)return;pendingChests[i]=null;
  const ub=BO.filter(b=>totalStars()>=b.need),pick=()=>ub[Math.floor(Math.random()*ub.length)];let msg;
  if(k=='gold'){const c=40+Math.floor(Math.random()*41);coins+=c;msg=`+${c} coins`;if(ub.length){const b=pick();charges[b.id]=(charges[b.id]||0)+1;msg+=` and a ${b.name}`}}
  else if(ub.length&&Math.random()<(k=='monster'?.5:.35)){const b=pick(),n=k=='monster'?2:1;charges[b.id]=(charges[b.id]||0)+n;msg=`${n} × ${b.name}`}
  else{const c=(k=='monster'?30:15)+Math.floor(Math.random()*(k=='monster'?41:26));coins+=c;msg=`+${c} coins`}
  save();bhud();hud();SFX.chest();
- el.classList.add('opened');el.disabled=true;el.innerHTML=chestSVG(k,true)+`<span class="prize">${msg}</span>`;
+ el.classList.add('opened');el.disabled=true;el.innerHTML=chestSVG(k,true)+`<span class="prize">${msg}</span>`;if(window.Chest3D)Chest3D.mount(el,k,'opening');
  const rc=el.getBoundingClientRect();burst(rc.left+rc.width/2,rc.top+rc.height*.35,'#ffe58a',45,5,55,.1,5)}
 
 /* ---------- felucca race ---------- */
@@ -1636,7 +1644,7 @@ function how(){showCard(`<h2>How to play</h2><div class="howg">
  </div><div class="row"><button class="main" data-go="${inGame&&!over?'close':'menu'}">Got it</button></div>`,'wide')}
 
 /* ---------- cards ---------- */
-function showCard(h,cls){card.className='card'+(cls?' '+cls:'');card.innerHTML=h;ov.hidden=false;card.scrollTop=0;
+function showCard(h,cls){card.className='card'+(cls?' '+cls:'');card.innerHTML=h;if(window.Chest3D)Chest3D.scan(card);ov.hidden=false;card.scrollTop=0;
  const b=card.querySelector('button.main')||card.querySelector('button:not([disabled])');if(b)b.focus({preventScroll:true});
  card.querySelectorAll('.count').forEach(e=>{const to=+e.dataset.to,t0=performance.now(),f=t=>{const p=Math.min(1,(t-t0)/900);e.textContent=Math.round(to*p);if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)});
  requestAnimationFrame(()=>requestAnimationFrame(()=>card.querySelectorAll('.water i[data-to]').forEach(i=>i.style.left=i.dataset.to+'%')))}
@@ -1771,7 +1779,7 @@ const giftReady=()=>Date.now()>=giftAt,giftLeft=()=>{const m=Math.max(1,Math.cei
 function giftTick(){const r=giftReady(),t=r?'Open!':giftLeft();document.querySelectorAll('button[data-go=gift]').forEach(b=>{b.classList.toggle('ready',r);let e=b.querySelector('em');if(!e){e=document.createElement('em');b.appendChild(e)}e.textContent=t;
  b.setAttribute('aria-label',r?'A treasure chest is ready: open it':'Next treasure chest in '+t)})}
 setInterval(giftTick,15000);
-function giftCard(){if(!giftReady()){showCard(`<div class="chests"><button disabled>${chestSVG('wood')}<span>${giftLeft()} to go</span></button></div><h2>Treasure chest</h2><p>A new chest arrives every hour. The next one is on its way in <b>${giftLeft()}</b>.</p><p class="small">Winning levels and beating monsters earns chests too.</p><div class="row"><button class="main" data-go="close">OK</button></div>`);return}
+function giftCard(){if(!giftReady()){showCard(`<div class="chests"><button disabled data-k="wood">${chestSVG('wood')}<span>${giftLeft()} to go</span></button></div><h2>Treasure chest</h2><p>A new chest arrives every hour. The next one is on its way in <b>${giftLeft()}</b>.</p><p class="small">Winning levels and beating monsters earns chests too.</p><div class="row"><button class="main" data-go="close">OK</button></div>`);return}
  pendingChests=[(giftN+1)%4==0?'gold':'wood'];
  showCard(`<p class="chap">A gift from the river</p><h2>${pendingChests[0]=='gold'?'A golden chest!':'A treasure chest!'}</h2><p>Tap the chest to open it. A new one arrives every hour.</p>${chestsHTML()}<div class="row"><button class="main" data-go="close">Close</button></div>`,'giftc')}
 // the hourly chest is used up only once it is actually opened
