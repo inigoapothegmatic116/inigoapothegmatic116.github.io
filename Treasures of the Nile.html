@@ -613,8 +613,9 @@ header{position:relative;padding-right:calc(max(4vw,16px) + 170px)}header .kit{p
 #title .tm{position:relative;display:flex;align-items:center;gap:8px;padding:8px 16px 8px 12px;border-radius:16px;font-size:24px;min-height:54px;
  background:linear-gradient(#24407a,#0f2048);border:2px solid #ffd36a;color:#fff3d0;box-shadow:0 4px 10px #0008}
 #title .tm b{font-size:15px}
-#title .tm em,.vmeta em{position:absolute;top:-10px;right:-8px;font:800 11px system-ui,sans-serif;font-style:normal;background:#c23a1a;color:#fff;border:1.5px solid #ffd8a0;border-radius:9px;padding:1px 6px;white-space:nowrap}
-#title .tm em:empty,.vmeta em:empty{display:none}
+#title .tm em{position:absolute;top:-10px;right:-8px;font:800 11px system-ui,sans-serif;font-style:normal;background:#c23a1a;color:#fff;border:1.5px solid #ffd8a0;border-radius:9px;padding:1px 6px;white-space:nowrap}
+#title .tm em:empty,.vzoom .vmeta em:empty{display:none}
+.vzoom .vmeta.ready em{background:#c23a1a;color:#fff;border-color:#ffd8a0}
 #title .tm.ready{animation:tmr 1.2s ease-in-out infinite alternate}
 @keyframes tmr{to{box-shadow:0 0 0 3px #ffd36a66,0 0 22px #ffcf4acc;transform:translateY(-2px)}}
 #title .tm .ficon,.vmeta .ficon{font-style:normal}
@@ -1232,7 +1233,7 @@ async function trySwap(a,b){
  else{useMove();await resolve([a,b])}
  await flowStep();
  if(!findMove())await shuffle();
- busy=false;check();ub();idle()}
+ busy=false;check();wowStep();ub();idle()}
 function useMove(){if(!relaxed)moves--;hud()}
 function shuffleSync(){let tries=0;
  do{const ts=tiles().filter(o=>!o.s).map(o=>o.t).sort(()=>Math.random()-.5);let i=0;
@@ -1241,7 +1242,7 @@ async function shuffle(){showCard('<h2>No moves left</h2><p>Shuffling the charms
 function swirl(){if(RM)return;B.classList.remove('swirl');void B.offsetWidth;B.classList.add('swirl');setTimeout(()=>B.classList.remove('swirl'),750)}
 
 /* ---------- winning and losing ---------- */
-function goalDone(){if(relaxed)return false;if(battle)return battle.lives<=0;const L=LV[lv];return(!L.score||score>=L.score)&&Object.values(need).every(v=>v<=0)}
+function goalDone(){if(relaxed||wowHold())return false;if(battle)return battle.lives<=0;const L=LV[lv];return(!L.score||score>=L.score)&&Object.values(need).every(v=>v<=0)}
 function check(){
  if(relaxed||over)return;
  if(goalDone()){over=true;stopMusic();if(battle){foeDefeat();setTimeout(winBattle,1300)}else winLevel()}
@@ -1371,9 +1372,15 @@ function metaWin(first){let h='';
  else if(first&&Math.random()<.2){const a=artGive();if(!a.dup)h+=artHTML(a)}
  save();hud();return h}
 
-// level 1: two special charms side by side, and the cat to say so
-function firstWow(){const a=g[4]&&g[4][3],b=g[4]&&g[4][4];if(!a||!b||a.t<0||b.t<0)return;a.s=2;b.s=4;a.lock=0;b.lock=0;paint(a);paint(b);
- setTimeout(()=>{catSay('Swap the two glowing charms in the middle for a big surprise!',6000);tip('Two special charms side by side: swap them!')},1200)}
+// level 1's big finish: two special charms side by side, and the cat to say so
+// (on that first play a lucky chain can reach the goal early, so the win waits until the pair has been used)
+let wowOn=false,wowPair=null;
+function wowStep(){if(!wowOn||over||lv||battle||relaxed||moves>LV[0].m-3)return;wowOn=false;firstWow()}
+function wowHold(){if(lv||battle||relaxed)return false;if(wowOn)return true;if(!wowPair)return false;
+ if(moves<=LV[0].m-8||!wowPair.every(o=>o.s&&g[o.r]&&g[o.r][o.c]===o)){wowPair=null;return false}return true}
+function firstWow(){const a=g[4]&&g[4][3],b=g[4]&&g[4][4];if(!a||!b||a.t<0||b.t<0)return;a.s=2;b.s=4;a.lock=0;b.lock=0;paint(a);paint(b);SFX.born();wowPair=[a,b];
+ const rb=B.getBoundingClientRect();[a,b].forEach(o=>{o.el.classList.add('born');burstAt(o.r,o.c,'#ffe58a',24,rb)});
+ catSay('Ooh! Now swap the two glowing charms in the middle for a big surprise!',8000);tip('Two special charms side by side: swap them!')}
 // the cat companion: a word of help on the early levels, a cheer for a big combo
 const CHEERS=['Wow!','Purr-fect!','Splendid!','Look at that!','Marvellous!','Brilliant!','What a combo!'];let catT=0;
 function catSay(t,ms=2600){const f=B.parentElement;if(!f)return;let c=f.querySelector('.catpal');
@@ -1469,7 +1476,7 @@ function start(n,rel=false,bt=null){
  if(catLvl){need.cat=catLvl;[...Array(N).keys()].filter(c=>exitR[c]>3).sort(()=>Math.random()-.5).slice(0,Math.min(2,catLvl)).forEach((c,j)=>{let r=j?0:Math.min(3,exitR[c]-3);while(hole[r][c])r++;const o=g[r][c];o.t=-4;o.s=7;o.lock=0;o.hp=0;paint(o)})}
  gift=[];if(plain){const gs=[[],[1],[1,4],[1,4,3],[1,4,3,2],[1,4,3,2,3]][Math.min(streak,5)],pool=tiles().filter(o=>o.t>=0&&!o.s&&!o.lock).sort(()=>Math.random()-.5);
   gs.forEach((k,i)=>{const o=pool[i];if(!o)return;if(k==3){o.t=-1;o.s=3}else o.s=k==1?(Math.random()<.5?1:2):4;paint(o);gift.push(o)})}
- if(plain&&lv==0&&!best[0]&&!fails[0])firstWow();
+ wowPair=null;wowOn=plain&&lv==0&&!best[0]&&!fails[0];if(wowOn)setTimeout(()=>catSay('Welcome! Swap two charms to line up three the same.',6500),1200);
  if(battle&&FOES[bt].kind=='relic'){[...Array(48).keys()].sort(()=>Math.random()-.5).slice(0,12).forEach(i=>{const o=g[i>>3][i&7];o.t=-3;o.s=6;o.lock=0;paint(o)});need.relic=12;battle.total=12}
  if(!findMove()||runs().length)shuffleSync();
  inGame=true;undoS=null;aim=null;B.classList.remove('aim');tip('');foeHud();hud();bhud();hideCard();idle();ub();dropIn();
