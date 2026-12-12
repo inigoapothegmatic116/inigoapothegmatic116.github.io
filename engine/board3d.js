@@ -120,7 +120,7 @@ function layout(){const b=opts.board;W=b.clientWidth;if(!W)return;cw=W/N;tilt=(T
  const cwid=Math.round(W*1.5),chei=Math.round(W*1.5);
  canvas.style.width=cwid+'px';canvas.style.height=chei+'px';
  canvas.style.left=Math.round(b.offsetLeft+W/2-cwid/2)+'px';canvas.style.top=Math.round(b.offsetTop+b.offsetHeight/2-chei/2)+'px';
- R.setPixelRatio(QY?QY.dpr(TIERS[tier].dpr):Math.min(devicePixelRatio||1,TIERS[tier].dpr));R.setSize(cwid,chei,false);
+ R.setPixelRatio(QY?QY.dpr(TIERS[tier].dpr,cwid,chei):Math.min(devicePixelRatio||1,TIERS[tier].dpr));R.setSize(cwid,chei,false);
  cam.fov=2*Math.atan(chei/2/P)*180/Math.PI;cam.aspect=cwid/chei;cam.near=P*0.2;cam.far=P*3;cam.position.set(0,0,P);cam.lookAt(0,0,0);cam.updateProjectionMatrix();
  boardG.rotation.x=-tilt;boardG.scale.setScalar(cw);boardG.updateMatrixWorld(true);
  b.style.transform=`perspective(${P}px) rotateX(${(tilt*180/Math.PI).toFixed(3)}deg)`;
@@ -188,6 +188,7 @@ function colOf(o){if(o.t>=0&&o.s!=3)return TH.gemColors[o.t];if(o.s==3)return 0x
 function add(name,x,y,z,rx,ry,rz,sx,sy,sz,col){const m=inst[name];if(!m||m.count>=m.instanceMatrix.count)return;
  _q.setFromEuler(_e.set(rx,ry,rz));m.setMatrixAt(m.count,_m.compose(_p.set(x,y,z),_q,_s.set(sx,sy,sz)));m.setColorAt(m.count,col||WHITE);m.count++}
 
+const REST=/^tile( lh| lv| bomb| odd)?$/;
 B3.beltPulse=function(){beltPulseT=performance.now();kick()};
 function rollBelts(dt){if(!beltTex)return;const e=(performance.now()-beltPulseT)/420;
  // a slow idle creep, and one whole cell during a belt step (the charms slide the same distance)
@@ -203,16 +204,19 @@ function sync(t,dt){rollBelts(dt);for(const k in inst)if(k!='shard'&&k!='spark')
     if(cs.length==1)add('bur1'+e,x,half-rs[0]-0.5,lvl(cs[0])+(e?0.002:0),0,0,0,0.98,0.98,1);
     else{const top=rs[0]*8+c,bot=rs[1]*8+c;add('burTop'+e,x,half-rs[0]-0.5,lvl(top)+(e?0.002:0),0,0,0,0.98,1,1);add('burBot'+e,x,half-rs[1]-0.5,lvl(bot)+(e?0.002:0),0,0,0,0.98,1,1)}}}}
  const want=opts.wanted?new Set(opts.wanted()):null;
- const els=opts.board.getElementsByClassName('tile'),now=new Set();
+ // asking the page where a charm is drawn is slow on a phone, so only the ones that are being animated are asked
+ const els=opts.board.getElementsByClassName('tile'),now=new Set(),live=opts.board.getAnimations?new Set():null;
+ if(live)for(const a of opts.board.getAnimations({subtree:true})){let e=a.effect&&a.effect.target;for(let i=0;e&&i<4;i++,e=e.parentNode)if(e.classList&&e.classList.contains('tile')){live.add(e);break}}
  for(let i=0;i<els.length;i++){const el=els[i],o=info.get(el);if(!o)continue;now.add(el);
   let s=st.get(el);if(!s){s={ph:Math.random()*6.28,peak:false,gone:false,px:null,py:null,vx:0,vy:0};st.set(el,s)}
   const k=keyOf(o),svg=el.firstElementChild;
   // kittens stay as the game draws them; everything else is drawn here
   if(o.t==-4){if(!el.classList.contains('k2d'))el.classList.add('k2d');continue}
   if(s.gone||!k)continue;
-  const m=readMatrix(getComputedStyle(el).transform),col=m?m.m41/cw:o.c,row=m?m.m42/cw:o.r;
+  const rest=live&&!live.has(el)&&REST.test(el.className);
+  const m=rest?null:readMatrix(getComputedStyle(el).transform),col=m?m.m41/cw:o.c,row=m?m.m42/cw:o.r;
   let sx=1,sy=1,rot=0,oy=0,op=1;
-  if(svg){const cs=getComputedStyle(svg),sm=readMatrix(cs.transform);op=+cs.opacity;if(sm){sx=Math.hypot(sm.a,sm.b);sy=Math.hypot(sm.c,sm.d);rot=Math.atan2(sm.b,sm.a);oy=sm.m42/cw}}
+  if(svg&&!rest){const cs=getComputedStyle(svg),sm=readMatrix(cs.transform);op=+cs.opacity;if(sm){sx=Math.hypot(sm.a,sm.b);sy=Math.hypot(sm.c,sm.d);rot=Math.atan2(sm.b,sm.a);oy=sm.m42/cw}}
   const popping=el.classList.contains('popping');
   if(popping){if(sx>1.15)s.peak=true;if((s.peak&&sx<0.95)||op<0.5||(!s.peak&&sx<0.6)){shatter(s,o);s.gone=true;continue}}
   else if(op<0.05)continue;
@@ -293,8 +297,10 @@ function frame(now){raf=0;
  const gap=lastT?now-lastT:0,w0=performance.now();if(lastT&&!QY){frameMs.push(gap);if(frameMs.length>=90){frameMs.sort((a,b)=>a-b);const med=frameMs[45];frameMs=[];if(med>24&&tier>0)setTier(tier-1)}}lastT=now;
  const sig=opts.signature?opts.signature():'';if(sig!==traySig){traySig=sig;buildTray()}
  sync(now/1000,dt);cameraFx(now);R.render(scene,cam);if(QY&&gap)QY.frame(gap,performance.now()-w0);if(!raf)raf=requestAnimationFrame(frame)}
-function setTier(n){const was=R.shadowMap.enabled;tier=n;const t=TIERS[n];R.setPixelRatio(QY?QY.dpr(t.dpr):Math.min(devicePixelRatio||1,t.dpr));
- const on=t.shadow>0;R.shadowMap.enabled=on;key.castShadow=on;scene.traverse(o=>{if(o.isMesh&&o.userData.cs!=null)o.castShadow=on&&o.userData.cs});
+function setTier(n){const was=R.shadowMap.enabled;tier=n;const t=TIERS[n],on=t.shadow>0;
+ // during play, shadows are switched off by leaving the shadow picture empty: rebuilding every material would freeze the game
+ if(was&&!on){scene.traverse(o=>{if(o.isMesh&&o.userData.cs!=null)o.castShadow=false});R.shadowMap.autoUpdate=false;R.shadowMap.needsUpdate=true;layout();B3.tier=n;return}
+ R.shadowMap.autoUpdate=true;R.shadowMap.enabled=on;key.castShadow=on;scene.traverse(o=>{if(o.isMesh&&o.userData.cs!=null)o.castShadow=on&&o.userData.cs});
  if(on){key.shadow.mapSize.set(t.shadow,t.shadow);key.shadow.bias=-0.0004;key.shadow.normalBias=0.02;if(key.shadow.map){key.shadow.map.dispose();key.shadow.map=null}}
  // turning shadows on or off means every material must be rebuilt
  if(was!==on)scene.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>m.needsUpdate=true)});
