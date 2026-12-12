@@ -254,19 +254,21 @@ M3.setProgress=function(p){unlocked=Math.max(1,Math.min(NL,p.unlocked));best=p.b
 M3.setOverlay=function(items){const root=opts.overlay;root.textContent='';overlayItems=items.map(it=>{const w=document.createElement('div');w.className='jo';w.innerHTML=it.html;root.appendChild(w);
  let p;if(it.at&&it.at.startsWith('foe:')&&foeObjs[it.at.slice(4)])p=foeObjs[it.at.slice(4)].tag;else if(it.at&&it.at.startsWith('prop:')&&propObjs[it.at.slice(5)])p=propObjs[it.at.slice(5)].tag;else if(it.at=='village'){p=M3.villageSpot.clone();if(VC){p.x=riverX(VC.u)-VC.side*riverW(VC.u)*0.55;p.y=riverY(VC.u)}p.y+=it.up||12}else if(it.pos)p=new T.Vector3(...it.pos);else{const q=markerPos(it.level),d=dirAt(it.level)+Math.PI/2;
   p=q.clone();p.x+=Math.sin(d)*(it.side||0);p.z+=Math.cos(d)*(it.side||0);p.y+=it.up!=null?it.up:3.4;if(it.side)p.y=groundH(p.x,-p.z)+(it.up!=null?it.up:2)}
- return{el:w,p,shown:true,z:-1}});kick()};
+ return{el:w,p,foe:it.at&&it.at.startsWith('foe:')?it.at.slice(4):'',shown:true,z:-1}});kick()};
 /* ---------- monsters: built by the theme (window.THEME_FOES), they patrol beside the path near their level ---------- */
 // list: [{id, level, side}]; side is how far from the path, + or -
-const foeObjs={};
-M3.setFoes=function(list){const TF=window.THEME_FOES;if(!TF||!scene)return false;const keep=new Set(list.map(f=>f.id));
+const foeObjs={};let foeWait=0;
+// making a monster takes a moment, so they arrive one at a time and the map never freezes
+M3.setFoes=function(list){const TF=window.THEME_FOES;if(!TF||!scene)return false;clearTimeout(foeWait);let made=0;const keep=new Set(list.map(f=>f.id));
  for(const id in foeObjs)if(!keep.has(id)){const F=foeObjs[id];scene.remove(F.o);scene.remove(F.ring);scene.remove(F.glow);delete foeObjs[id]}
  for(const f of list){let F=foeObjs[f.id];
-  if(!F){const o=TF.build(f.id,KIT);o.traverse(m=>{if(m.isMesh){m.userData.cs=m.castShadow;m.castShadow=tier>0&&m.castShadow;m.receiveShadow=true}});o.scale.setScalar(TF.scale||1.3);scene.add(o);
+  if(!F&&made){foeWait=setTimeout(()=>M3.setFoes(list),90);break}
+  if(!F){made=1;const o=TF.build(f.id,KIT);o.traverse(m=>{if(m.isMesh){m.userData.cs=m.castShadow;m.castShadow=tier>0&&m.castShadow;m.receiveShadow=true}});o.scale.setScalar(TF.scale||1.3);scene.add(o);
    // a glowing ring on the ground under each monster, so it stands out from the scenery
    const ring=new T.Mesh(new T.RingGeometry(0.75,1.0,40),new T.MeshBasicMaterial({color:TF.ring||0xff5a3a,transparent:true,opacity:0.55,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending}));
    ring.rotation.x=-Math.PI/2;const glow=new T.Mesh(new T.CircleGeometry(1,32),new T.MeshBasicMaterial({map:ringTex(),color:TF.ring||0xff5a3a,transparent:true,opacity:0.5,depthWrite:false,toneMapped:false,blending:T.AdditiveBlending}));glow.rotation.x=-Math.PI/2;
    scene.add(ring);scene.add(glow);
-   F=foeObjs[f.id]={o,ring,glow,ph:Math.random()*6.28,tag:new T.Vector3(),pace:(TF.pace||{})[f.id]??1,last:0}}
+   F=foeObjs[f.id]={o,ring,glow,ph:Math.random()*6.28,tag:new T.Vector3(),pace:(TF.pace||{})[f.id]??1,last:0};overlayItems.forEach(q=>{if(q.foe===f.id)q.p=F.tag})}
   F.level=f.level;F.side=sideFor(f.level,f.side||7)}
  placeFoes(0,performance.now()/1000);kick();return true};
 function placeFoes(dt,t){for(const id in foeObjs){const F=foeObjs[id],o=F.o,cyc=(t+F.ph)%11,taunt=cyc<1.6,

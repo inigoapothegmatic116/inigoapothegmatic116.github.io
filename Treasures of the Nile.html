@@ -191,6 +191,8 @@ button:disabled{opacity:.4;cursor:default}
 .fsvg.hit svg{animation:hitf .5s}.fsvg.defeat svg{animation:die 1.2s forwards}
 .has3d>svg{display:none!important}.fsvg.has3d{width:120px;height:130px}.foeintro.has3d{width:220px;height:220px;margin:0 auto}
 canvas.foe3d{width:100%;height:100%;display:block}
+.has3d{border-radius:14px;overflow:hidden;background:radial-gradient(circle at 50% 62%,var(--lair,transparent),#08050a 88%);box-shadow:inset 0 0 22px #000,0 0 0 2px rgba(255,120,70,.45)}
+.foeintro.has3d{width:min(300px,78vw);height:min(300px,78vw)}
 @keyframes hitf{0%{filter:brightness(3) saturate(0)}25%{transform:translateX(-12px) rotate(-8deg)}50%{transform:translateX(12px) rotate(8deg)}100%{transform:none}}
 @keyframes die{to{transform:rotate(540deg) scale(0);opacity:0}}
 @keyframes bobf{to{transform:translateY(-6px)}}
@@ -422,6 +424,9 @@ canvas.foe3d{width:100%;height:100%;display:block}
 .gl3d #board .tile.hint{animation:none;box-shadow:none;background:none}
 .gl3d #board .tile.bomb::before,.gl3d #board .tile.lh::after,.gl3d #board .tile.lv::after{display:none}
 #fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9}
+.play>#foe{margin:0}.play>#foe .foebox{grid-template-columns:132px 1fr;padding:6px;gap:10px}.play>#foe .fsvg.has3d{width:132px;height:118px}.play>#foe .fsvg svg{width:100px;height:100px;margin:0 auto}.play>#foe .bubble{font-size:14px;padding:7px 10px}
+.play>#foe{margin-bottom:-6px}.play>#foe+#gbar :is(.gl,.hp){display:none}.play>#foe+#gbar::before{content:"Goal:";font:400 22px Marcellus,serif;color:var(--gold)}
+@media(max-width:560px){.play>#foe+#gbar{gap:7px;padding:8px 10px;flex-wrap:nowrap}.play>#foe+#gbar::before{font-size:18px}.play>#foe+#gbar .chip{white-space:nowrap;padding-left:9px;padding-right:9px}}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr);justify-items:center}.panel{width:min(100%,680px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}.tile,.tile svg,.water i{transition:none}}
 
@@ -812,6 +817,7 @@ header{position:relative;padding-right:calc(max(4vw,16px) + 170px)}header .kit{p
 <script src="engine/detail3d.js"></script>
 <script src="themes/nile/map3d.js"></script>
 <script src="themes/nile/village3d.js"></script>
+<script src="engine/sculpt3d.js"></script>
 <script src="themes/nile/foes3d.js"></script>
 <script src="engine/map3d.js"></script>
 <script src="engine/villagelife3d.js"></script>
@@ -1510,7 +1516,8 @@ const foeReady=i=>{const f=FOES[i];return unlocked>=f.at&&(foeLast[f.id]==null||
 const hearts=()=>'<span>♥</span>'.repeat(Math.max(0,battle.lives))+'<span class="lost">♥</span>'.repeat(3-Math.max(0,battle.lives));
 function foeIntro(i){const f=FOES[i];SFX.roar();
  showCard(`<div class="foeintro">${f.svg}</div><h2>The ${f.name} blocks your path!</h2><p>${f.kind=='relic'?'She has hidden <b>12 golden feathers</b> on the board. Make matches right next to them, or blast them, to free them all and break her spell.':`It has 3 lives. Knock off each one by collecting ${f.types.map((t,j)=>`<b>${[6,7,8][j]} ${NAMES[t]}</b>`).join(', then ')}.`} You have <b>24</b> moves.</p><p class="small">Win to earn 60 coins and three monster chests.</p><div class="row"><button class="main" data-go="fight" data-n="${i}">Fight!</button><button data-go="menu">Not now</button></div>`);if(window.Foe3D){Foe3D.mount(document.querySelector('.foeintro'),f.id);Foe3D.taunt()}}
-function foeHud(){const el=$('foe');clearInterval(tauntT);if(!battle){el.hidden=true;el.innerHTML='';return}const f=FOES[battle.i];el.hidden=false;
+const foeNarrow=matchMedia('(max-width:900px)'),foePlace=()=>{const el=$('foe'),g=$('gbar'),p=document.querySelector('.panel');if(battle&&foeNarrow.matches){if(el.nextElementSibling!==g)g.before(el)}else if(el.parentElement!==p)p.prepend(el)};foeNarrow.addEventListener('change',foePlace);
+function foeHud(){const el=$('foe');foePlace();clearInterval(tauntT);if(!battle){el.hidden=true;el.innerHTML='';return}const f=FOES[battle.i];el.hidden=false;
  el.innerHTML=`<div class="foebox"><div class="fsvg" id="fsvg">${f.svg}</div><div><div class="bubble say" id="bubble">${f.taunts[0]}</div><b class="fname">${f.name}</b><div class="hearts" id="hearts">${hearts()}</div></div></div>`;if(window.Foe3D)Foe3D.mount($('fsvg'),f.id);
  let ti=0;tauntT=setInterval(()=>{if(!battle||over)return;ti=(ti+1)%f.taunts.length;const b=$('bubble');if(b){b.textContent=f.taunts[ti];b.classList.remove('say');void b.offsetWidth;b.classList.add('say')}if(window.Foe3D)Foe3D.taunt()},6500)}
 function foeHit(){const f=FOES[battle.i],s=$('fsvg'),b=$('bubble');SFX.hit();if(window.Foe3D)Foe3D.hit();
