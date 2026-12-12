@@ -1,7 +1,7 @@
 {
  "name": "Treasures of the Nile",
  "short_name": "Nile Treasures",
- "description": "An original match-three adventure along the Nile.",
+ "description": "An adventure along the Nile, by Seven Realms Games.",
  "start_url": "./Treasures%20of%20the%20Nile.html",
  "scope": "./",
  "display": "standalone",

@@ -160,8 +160,15 @@ function buildMarkers(){const md=M3.models;markers=inst(md.markerBase,NL,true);c
  const fin=md[TM.finale||'finale'];if(fin){const L=levelL(NL+3),p=atL(L),q=atL(L-2),gt=inst(fin,1,true);put(gt,0,p.x,pathY(p.u)-0.5,-p.u,Math.atan2(p.x-q.x,-(p.u-q.u)),1);gt.count=1}
  const gate=inst(md.gate,AREAS,true);for(let a=0;a<AREAS;a++){const L=levelL(a*PER+PER-0.5),p=atL(L),y=pathY(p.u);const b=atL(L+1),q=atL(L-1);
   put(gate,a,p.x,y,-p.u,Math.atan2(b.x-q.x,-(b.u-q.u)),a==AREAS-1?2:1)}gate.count=AREAS}
-function buildToken(){token=new T.Mesh(M3.models.token.geo,M3.models.token.mats);token.scale.setScalar(1.7);token.castShadow=tier>0;scene.add(token)}
-function placeToken(i,lift=0,dir){const p=markerPos(Math.round(i));token.position.set(p.x,p.y+2.4+lift,p.z);token.rotation.y=dir!=null?dir:dirAt(Math.round(i))+Math.PI}
+function buildToken(){
+ // a living companion if the theme has one (THEME_CAT), or else the plain carved piece
+ if(window.THEME_CAT&&window.Sculpt3D&&KIT){token=THEME_CAT.build(KIT,{low:true});token.scale.setScalar(2.7);token.traverse(o=>{if(o.isMesh)o.castShadow=o.castShadow&&tier>0});scene.add(token);return}
+ token=new T.Mesh(M3.models.token.geo,M3.models.token.mats);token.scale.setScalar(1.7);token.castShadow=tier>0;scene.add(token)}
+// a living companion sits on the ground beside the marker, on the near side, where its level number can't hide it
+function tokenSpot(i){const p=markerPos(i);if(!token.userData.anim){p.y+=2.4;return p}
+ for(const[dx,dz]of[[-3.4,4.2],[3.4,4.2],[-4.6,1.5],[4.6,1.5],[0,5]]){const x=p.x+dx,z=p.z+dz,y=groundH(x,-z);if(y>riverY(-z)+0.35&&y>p.y-2.5)return new T.Vector3(x,y,z)}
+ p.y+=2.4;return p}
+function placeToken(i,lift=0,dir){const p=tokenSpot(Math.round(i));token.position.set(p.x,p.y+lift,p.z);if(!token.userData.anim||dir!=null)token.rotation.y=dir!=null?dir:dirAt(Math.round(i))+Math.PI}
 
 /* ---------- terrain, built a chapter at a time as the player reaches it ---------- */
 function buildArea(a){const r=rng(a*97+13),md=M3.models,u0=UB[a]-20,u1=UB[a+1]+20,step=tier?3:4,xs=-240,xe=240;
@@ -357,9 +364,9 @@ M3.flyTo=(i,ms=1200)=>easeTo(i-2,ms,null,latFor(i));
 M3.zoomBy=k=>{zoom=clamp(zoom/k,0.55,1.8);kick()};
 M3.token=i=>{tokenAt=i;placeToken(i)};
 // hop from marker to marker along the path, up and down the hills
-M3.hop=async function(from,to,onStep){hopping=true;for(let i=from;i<to;i++){const a=markerPos(i),b=markerPos(i+1),dir=dirAt(i)+Math.PI,t0=performance.now(),ms=460;
+M3.hop=async function(from,to,onStep){hopping=true;for(let i=from;i<to;i++){const a=tokenSpot(i),b=tokenSpot(i+1),dir=token.userData.anim?Math.atan2(b.x-a.x,b.z-a.z):dirAt(i)+Math.PI,t0=performance.now(),ms=460;
   easeTo(i+1-2,ms,null,latFor(i+1));
-  await new Promise(res=>{const f=t=>{const k=Math.min(1,(t-t0)/ms);token.position.lerpVectors(a,b,k);token.position.y+=2.4+Math.sin(Math.PI*k)*4;token.rotation.y=dir;kick();if(k<1)requestAnimationFrame(f);else res()};requestAnimationFrame(f)});
+  await new Promise(res=>{const f=t=>{const k=Math.min(1,(t-t0)/ms);token.position.lerpVectors(a,b,k);token.position.y+=Math.sin(Math.PI*k)*4;if(token.userData.anim){const cd=Math.atan2(cam.position.x-token.position.x,cam.position.z-token.position.z)-dir;let d=dir+Math.atan2(Math.sin(cd),Math.cos(cd))*0.5-token.rotation.y;token.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*0.3}else token.rotation.y=dir;kick();if(k<1)requestAnimationFrame(f);else res()};requestAnimationFrame(f)});
   tokenAt=i+1;onStep&&onStep(i+1)}hopping=false;placeToken(to)};
 M3.toScreen=function(i){const p=markerPos(i);p.y+=2.4;p.project(cam);const r=opts.view.getBoundingClientRect();return[r.left+(p.x+1)/2*r.width,r.top+(1-p.y)/2*r.height]};
 
@@ -390,7 +397,10 @@ function frame(now){raf=0;if(document.hidden||!opts.active()){lastT=0;if(!docume
  if(M3.override)M3.override(dt,t);else placeCamera();
  if(M3.onFrame)M3.onFrame(dt,t);
  placeFoes(dt,t);placeProps(dt,t);
- if(!hopping){placeToken(tokenAt);token.position.y+=Math.abs(Math.sin(t*2.2))*0.35}
+ if(!hopping){placeToken(tokenAt);
+  // she turns to face you and gets on with being a cat; a carved piece just bobs
+  if(token.userData.anim){const d=Math.atan2(cam.position.x-token.position.x,cam.position.z-token.position.z)+0.25-token.rotation.y;token.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*Math.min(1,dt*5)}else token.position.y+=Math.abs(Math.sin(t*2.2))*0.35}
+ if(token.userData.anim)token.userData.anim(t,{hop:hopping?1:0,ph:5})
  beam.material.opacity=0.18+0.12*Math.sin(t*3);beam.scale.set(1+0.05*Math.sin(t*3),1,1+0.05*Math.sin(t*3));
  if(waterMat&&waterMat.map)waterMat.map.offset.y-=dt*0.08;if(KIT.D)KIT.D.time.value=t;
  const tp=_t;
