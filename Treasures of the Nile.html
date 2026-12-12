@@ -670,6 +670,17 @@ header{position:relative;padding-right:calc(max(4vw,16px) + 170px)}header .kit{p
 @media (max-width:560px){.catpal{width:64px;left:-6px}.catpal .cat svg{width:64px}.catpal .bub{left:54px;bottom:48px;max-width:170px;font-size:13px}}
 
 .callout.long span{font-size:min(54px,8.2vw)}
+
+/* ---------- power-ups in flight ---------- */
+.toolfly{position:fixed;left:0;top:0;z-index:40;pointer-events:none;filter:drop-shadow(0 10px 10px #000a) drop-shadow(0 0 14px #ffcf4a99)}
+.toolfly svg{width:100%;height:100%;display:block;overflow:visible}
+/* a haze of blown sand over the board */
+.sandhaze{position:absolute;inset:-3%;z-index:4;pointer-events:none;border-radius:18px;background:
+ repeating-linear-gradient(100deg,#f0cf8a00 0 40px,#f0cf8a99 70px,#d9a24e66 110px,#f0cf8a00 150px),
+ repeating-linear-gradient(82deg,#c98a3a00 0 60px,#e8bf7488 120px,#c98a3a00 210px),#d9a85a66;
+ -webkit-mask:radial-gradient(closest-side,#000 70%,#0000);mask:radial-gradient(closest-side,#000 70%,#0000)}
+/* ---------- praise you can read: a dark glow behind the words ---------- */
+.callout span{color:#fff4cc;padding:.5em .95em;background:radial-gradient(closest-side,#081026f2 35%,#081026b0 66%,#08102600);text-shadow:0 2px 0 #c98a1c,0 4px 0 #7a4a10,0 0 10px #000,0 0 30px #ffb000}
 </style>
 </head>
 <body>
@@ -848,6 +859,9 @@ function gen(n){
  return L;
 }
 const LV=Array.from({length:200},(_,i)=>gen(i));
+// help for levels that were nearly impossible: extra moves, stones in one hit, stones taken away (tools/balance_bot.py)
+const EASE={8:[9,0,0],15:[9,0,2],25:[9,0,0],27:[9,0,0],30:[9,0,0],33:[6,0,0],35:[6,0,0],45:[9,0,0],49:[12,0,0],53:[9,0,0],57:[12,0,0],58:[6,0,0],61:[9,1,2],62:[12,1,1],67:[6,0,0],69:[12,0,1],70:[6,1,0],71:[9,0,1],74:[12,1,3],75:[12,0,0],76:[12,0,0],83:[6,0,0],84:[9,0,0],85:[6,0,0],87:[9,0,0],88:[12,1,2],97:[12,1,2],99:[12,0,0],100:[6,1,0],101:[9,0,3],105:[9,0,0],109:[12,1,3],110:[9,0,2],111:[3,0,0],114:[12,1,3],116:[12,1,3],118:[6,0,0],120:[9,0,0],121:[9,0,3],123:[6,1,0],127:[12,1,3],132:[12,0,0],134:[9,0,0],136:[6,1,0],141:[9,1,2],144:[12,0,0],148:[12,0,0],152:[9,1,3],153:[12,0,0],156:[6,0,0],157:[12,0,0],159:[12,0,3],161:[9,0,2],162:[12,0,0],166:[12,1,3],168:[9,0,0],172:[6,0,0],175:[12,0,3],177:[9,0,2],180:[12,0,0],184:[12,0,0],190:[12,1,3],193:[9,0,0],195:[12,0,0],197:[12,1,3]};
+for(const k in EASE){const[m,h,c]=EASE[k],L=LV[k-1];L.m+=m;if(h)L.hp=1;if(c)L.stone=L.stone.slice(0,-c)}
 const $=id=>document.getElementById(id);
 const B=$('board'),ov=$('ov'),card=$('card');
 let hintsOn=true;try{hintsOn=localStorage.getItem('nileTreasure.hints')!=='off'}catch(e){}
@@ -937,6 +951,14 @@ const SFX={
  // a star stone: a wide glowing chord that swells and scatters into bells
  orb(p=1,v=1){[146.8,293.7,370,440,587.3].forEach((f,i)=>{tone(f*p,1.3,'triangle',.085*v,i*.02);tone(f*p*1.006,1.3,'sine',.06*v,i*.02)});
   [784,988,1174.7,1480,1568,1976,2349].forEach((f,i)=>tone(f*p,.55,'sine',.075*v,.08+i*.055));sweep(.9,300,8000,.45*v);tone(73.4,.8,'sine',.4*v,0,40);shake(1.2*v)},
+ // the mallet: a hard stone crack, then bits of rubble landing
+ smash(){tone(210,.12,'square',.11,0,70);tone(98,.4,'sine',.55,0,38);noise(.2,6500,.5,0,1.4);noise(.5,1200,.3,.03);for(let i=0;i<7;i++)noise(.04,2500+Math.random()*3500,.2*(1-i*.1),.14+i*.06+Math.random()*.03,5);shake(1.2)},
+ // something thrown, or a tool lifted into the air
+ toss(){sweep(.45,600,2800,.3);tone(392,.3,'sine',.07,0,784)},
+ // water poured in: a bubble and a bell, higher each time
+ pour(i){tone(420+i*110,.17,'sine',.17,0,950+i*210);tone(300+i*90,.12,'sine',.1,.07,700);tone([587.3,740,880][i],.6,'triangle',.13,.08);tone([1174.7,1480,1760][i],.6,'sine',.06,.1);noise(.18,2200,.1,.02,2)},
+ // a gust that builds and dies away, with a snake-charmer's run of notes inside it
+ wind(){sweep(1.1,220,2600,.75,0,.9);sweep(1,2200,260,.6,.5,.9);[0,1,2,3,2,1,0].forEach((k,i)=>tone([587.3,622.3,740,784][k],.2,'triangle',.07,.15+i*.1))},
  special(k,i=0){if(i>10)return;const p=STEP[i],v=1/(1+i*.22);k==3?SFX.orb(Math.min(p,1.5),v):k==4?SFX.blast(p,v):SFX.line(Math.min(p,3),v)},
  match(ch){const b=[262,294,330,392,440,523,587,659,784][Math.min(ch-1,8)];tone(b,.32,'triangle',.22);tone(b*1.5,.3,'sine',.12,.03);tone(b*2,.25,'sine',.08,.06);noise(.12,3000,.12)},
  boom(big=1){tone(150,.6*big,'sine',.75,0,38);tone(80,.8*big,'triangle',.4,0,30);noise(.7*big,1800,.6);noise(.25,6000,.2);shake(big)},
@@ -1508,7 +1530,7 @@ function start(n,rel=false,bt=null){
  newBoard();
  if(plain&&L.lock){L.lock.forEach(i=>{const o=g[i>>3][i&7];o.lock=1;paint(o)});need.lock=L.lock.length}
  if(plain&&L.stone){L.stone.forEach(i=>{const o=g[i>>3][i&7];o.t=-2;o.s=5;o.hp=L.hp;o.lock=0;paint(o)});need.stone=L.stone.length}
- if(plain&&L.marble){L.marble.forEach((i,j)=>{const o=g[i>>3][i&7];o.t=-5;o.s=8;o.hp=L.mhp[j];o.lock=0;paint(o)});need.marble=L.marble.length}
+ if(plain&&L.marble){L.marble.forEach((i,j)=>{const o=g[i>>3][i&7];o.t=-5;o.s=9;o.hp=L.mhp[j];o.lock=0;paint(o)});need.marble=L.marble.length}
  if(plain&&L.bust){L.bust.forEach(i=>{const o=g[i>>3][i&7];o.t=-6;o.s=9;o.lock=0;paint(o)});need.bust=L.bust.length}
  if(catLvl){need.cat=catLvl;[...Array(N).keys()].filter(c=>exitR[c]>3).sort(()=>Math.random()-.5).slice(0,Math.min(2,catLvl)).forEach((c,j)=>{let r=j?0:Math.min(3,exitR[c]-3);while(hole[r][c])r++;const o=g[r][c];o.t=-4;o.s=7;o.lock=0;o.hp=0;paint(o)})}
  gift=[];if(plain){const gs=[[],[1],[1,4],[1,4,3],[1,4,3,2],[1,4,3,2,3]][Math.min(streak,5)],pool=tiles().filter(o=>o.t>=0&&!o.s&&!o.lock).sort(()=>Math.random()-.5);
@@ -2018,11 +2040,45 @@ $('bgrid').addEventListener('click',async e=>{const el=e.target.closest('.bb');i
  if(!(charges[b.id]>0)){if(coins>=50){coins-=50;charges[b.id]=1;save();bhud();hud();SFX.coin();tip(`Bought a ${b.name} for 50 coins.`)}return}
  if(b.aim){aim=aim===b.id?null:b.id;B.classList.toggle('aim',!!aim);setSel(null);tip(aim?(aim=='mallet'?'Click the charm you want to smash.':aim=='pot'?'Click the middle of the square you want to blast.':'Click any charm in the row you want to clear.'):'');bhud();return}
  charges[b.id]--;save();undoS=null;ub();beep(700);
- if(b.id=='jar'){moves+=3;hud();tip('3 extra moves added.')}
- else{busy=true;bhud();swirl();await sleep(350);shuffleSync();busy=false;tip('The charms have been shuffled.')}
+ const G0=g;busy=true;bhud();
+ if(b.id=='jar'){await jarShow();if(g!==G0)return;busy=false;tip('3 extra moves added.')}
+ else{await stormShow();if(g!==G0)return;shuffleSync();busy=false;tip('The charms have been shuffled.')}
  bhud();idle()});
-async function useAim(o){const id=aim;aim=null;B.classList.remove('aim');tip('');
- charges[id]--;save();undoS=null;busy=true;unhint();bhud();chain=0;id=='mallet'?SFX.boom(.8):id=='pot'?SFX.blast():SFX.line();
+// a power-up's picture, flying over the page; resolves when it lands
+function toolEl(id,size){const b=BO.find(x=>x.id==id),e=document.createElement('div');e.className='toolfly';e.style.width=e.style.height=size+'px';e.innerHTML=`<svg viewBox="0 0 100 100">${b.svg}</svg>`;document.body.appendChild(e);return e}
+function toolFrom(id){const e=document.querySelector(`.bb[data-b="${id}"] svg`),r=e?e.getBoundingClientRect():B.getBoundingClientRect();return[r.left+r.width/2,Math.min(innerHeight-20,r.top+r.height/2)]}
+function toolFly(e,size,[x0,y0],[x1,y1],ms,lift,spin,trail){SFX.toss();const k=[];for(let i=0;i<=12;i++){const f=i/12;k.push({transform:`translate(${x0+(x1-x0)*f-size/2}px,${y0+(y1-y0)*f-Math.sin(Math.PI*f)*lift-size/2}px) rotate(${spin*f}deg) scale(${.6+.4*Math.min(1,f*2)})`})}
+ if(trail){const t0=performance.now(),f=()=>{const p=(performance.now()-t0)/ms;if(p>=1||!e.isConnected)return;burst(x0+(x1-x0)*p,y0+(y1-y0)*p-Math.sin(Math.PI*p)*lift,trail,2,1.6,26,.04,4);requestAnimationFrame(f)};f()}
+ return e.animate(k,{duration:ms,easing:'linear',fill:'forwards'}).finished.catch(()=>{})}
+async function toolShow(id,o){const rb=B.getBoundingClientRect(),w=rb.width/N,[x,y]=cxy(o.r,o.c,rb),col=o.t>=0?COL[o.t]:'#ffe58a';
+ if(RM){id=='mallet'?SFX.smash():id=='pot'?SFX.blast():SFX.line();return}
+ if(id=='mallet'){const S=w*2.1,e=toolEl(id,S),px=x-.222*S,py=y-.484*S;e.style.transformOrigin='50% 50%';
+  await toolFly(e,S,toolFrom(id),[px+S/2,py+S/2],300,40,0);e.style.transformOrigin='80% 92%';const at=`translate(${px}px,${py}px) `;
+  await e.animate([{transform:at+'rotate(0deg)'},{transform:at+'rotate(58deg)',offset:.62,easing:'cubic-bezier(.7,0,1,.6)'},{transform:at+'rotate(-25deg)'}],{duration:360,easing:'ease-out',fill:'forwards'}).finished.catch(()=>{});
+  SFX.smash();flash(.35);wave(x,y,w*1.9,'#fff',8,24);wave(x,y,w*1.1,col,6,18);burst(x,y,'#d9c79a',34,6,46,.28,6);burst(x,y,col,20,5,40,.2,5);sparkle(x,y,8);dust(x,y,18);
+  e.animate([{opacity:1},{opacity:0}],{duration:260,delay:120,fill:'forwards'}).finished.then(()=>e.remove(),()=>e.remove())}
+ else if(id=='pot'){const S=w*1.5,e=toolEl(id,S);await toolFly(e,S,toolFrom(id),[x,y],560,rb.height*.32,540,'#ff8a2a');e.remove();bigFx({r:o.r,c:o.c,s:4,t:o.t});SFX.blast(.84,1.15)}
+ else{const S=w*1.7,e=toolEl(id,S),[lx,ly]=cxy(o.r,0,rb),[rx,ry]=cxy(o.r,N-1,rb),sx=Math.max(S*.35,lx-w*.6);await toolFly(e,S,toolFrom(id),[sx,ly],420,60,0,'#ffe58a');
+  wave(sx,ly,w*1.6,'#ffe58a',8,24);flash(.3);bigFx({r:o.r,c:0,s:1,t:-1});FL.push({p:[sx,ly,rx+w*.5,ry],l:30,L:30,w:w*.2,col:'#ffcf3d'});SFX.line(.749,1.15);SFX.line(1,.6);kick();
+  e.animate([{opacity:1},{opacity:0}],{duration:420,delay:160,fill:'forwards'}).finished.then(()=>e.remove(),()=>e.remove())}}
+// the water jar flies up to the move counter and tips in three moves, one at a time
+async function jarShow(){const chip=()=>document.querySelector('#gbar .chip.mv')||$('moves'),G0=g;
+ if(RM){moves+=3;hud();return}
+ const r=chip().getBoundingClientRect(),vis=r.bottom>0&&r.top<innerHeight,tx=r.left+r.width/2,ty=vis?r.top+r.height/2:60,S=84,e=toolEl('jar',S);
+ await toolFly(e,S,toolFrom('jar'),[Math.min(innerWidth-S*.5,tx+18),ty-S*.15],520,70,0,'#7fd0ff');
+ const at=`translate(${Math.min(innerWidth-S*.5,tx+18)-S/2}px,${ty-S*.65}px) `;e.animate([{transform:at+'rotate(0deg)'},{transform:at+'rotate(-105deg)'}],{duration:220,easing:'ease-out',fill:'forwards'});await sleep(200);
+ for(let i=0;i<3;i++){if(g!==G0)break;moves++;hud();SFX.pour(i);const c=chip();c.animate([{transform:'scale(1)'},{transform:'scale(1.28)',offset:.4},{transform:'scale(1)'}],{duration:260,easing:'ease-out'});
+  burst(tx-10,ty,'#5fc0ff',18,3.6,36,.2,4.5);burst(tx-10,ty,'#d8f2ff',8,2.6,30,.16,3);sparkle(tx,ty,3,'#bfe9ff');await sleep(230)}
+ e.animate([{opacity:1},{opacity:0}],{duration:200,fill:'forwards'}).finished.then(()=>e.remove(),()=>e.remove())}
+// the sandstorm: sand streams across the board while the charms whirl
+async function stormShow(){if(RM){swirl();await sleep(350);return}
+ const rb=B.getBoundingClientRect(),t0=performance.now(),cs=['#e8c27a','#d99a3a','#f6dfa8','#b87a2a'];SFX.wind();shake(.5);
+ const hz=document.createElement('div');hz.className='sandhaze';B.appendChild(hz);hz.animate([{opacity:0,backgroundPosition:'0 0,0 0'},{opacity:1,offset:.35},{opacity:1,offset:.65},{opacity:0,backgroundPosition:'900px 40px,1500px -60px'}],{duration:1150,easing:'ease-in-out'}).finished.then(()=>hz.remove(),()=>hz.remove());
+ const f=()=>{const p=(performance.now()-t0)/1050;if(p>=1)return;const n=Math.round(15*Math.sin(Math.PI*Math.min(1,p*1.1)));
+  for(let i=0;i<n&&P.length<1400;i++)P.push({x:rb.left-20+Math.random()*rb.width*.35,y:rb.top+Math.random()*rb.height,vx:13+Math.random()*13,vy:(Math.random()-.5)*3,l:46+Math.random()*24,L:70,c:cs[i%4],g:(Math.random()-.5)*.12,z:3+Math.random()*5,k:4,ph:Math.random()*6});kick();requestAnimationFrame(f)};f();
+ await sleep(330);swirl();await sleep(380)}
+async function useAim(o){const id=aim,G0=g;aim=null;B.classList.remove('aim');tip('');
+ charges[id]--;save();undoS=null;busy=true;unhint();bhud();chain=0;await toolShow(id,o);if(g!==G0)return;
  const kill=new Set(id=='mallet'?[o.r+','+o.c]:id=='pot'?[-1,0,1].flatMap(a=>[-1,0,1].map(b=>(o.r+a)+','+(o.c+b))):g[o.r].map((_,c)=>o.r+','+c));
  await clearSet(kill,[]);await resolve(null);if(!findMove())await shuffle();
  busy=false;check();ub();bhud();idle()}
