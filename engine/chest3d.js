@@ -41,7 +41,7 @@ function frame(now){raf=0;const t=now/1000;items=items.filter(i=>i.el.isConnecte
   const rattle=a>0?0:Math.sin(t*22+it.ph)*Math.max(0,Math.sin(t*1.4+it.ph)-0.6)*2.5;
   m.lid.rotation.x=-a*1.95-Math.max(0,rattle)*0.1;
   m.g.rotation.set(0,-0.45+Math.sin(t*0.6+it.ph)*0.3,rattle*0.04);m.g.position.y=Math.abs(rattle)*0.03;
-  const k=Math.min(1,Math.max(0,a));m.glow.emissiveIntensity=k*2.4;light.intensity=k*7;m.rays.material.opacity=k*(0.22+0.06*Math.sin(t*5));m.rays.scale.set(1,0.6+k*0.4,1);
+  const k=Math.min(1,Math.max(0,a));m.glow.emissiveIntensity=k*0.7;light.intensity=k*4;if(m.shine)m.shine(k,t);
   R.render(scene,cam);const x=it.c.getContext('2d');x.clearRect(0,0,W,H);x.drawImage(cv,0,0,W,H)}
  raf=requestAnimationFrame(frame)}
 })();

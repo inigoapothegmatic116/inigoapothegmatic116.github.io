@@ -14,7 +14,7 @@ const THEME_CHEST={
    for(let i=0;i<40;i++){const y=Math.random()*h;x.beginPath();x.moveTo(Math.random()*w,y);x.bezierCurveTo(w*0.3,y+3,w*0.6,y-3,Math.random()*w,y+1);x.stroke()}});
   const wood=M(C.body,{map:planks,metalness:kind=='gold'?0.6:0.05,roughness:kind=='gold'?0.3:0.75}),band=M(C.band,{metalness:C.metal,roughness:0.35}),
    trim=M(C.trim,{metalness:kind=='monster'?0:0.9,roughness:0.25,emissive:kind=='monster'?C.trim:0x000000,emissiveIntensity:kind=='monster'?0.8:0}),
-   dark=M(0x1a0e06),glow=M(C.inside,{emissive:C.inside,emissiveIntensity:0}),coin=M(0xffc63a,{metalness:0.9,roughness:0.25,emissive:0x664400,emissiveIntensity:0.3});
+   dark=M(0x1a0e06),glow=M(kind=='monster'?0x2f7a3a:0xb8741a,{emissive:kind=='monster'?0x2f9a3a:0xc87a10,emissiveIntensity:0,roughness:0.5}),coin=M(0xffc63a,{metalness:0.9,roughness:0.25,emissive:0x664400,emissiveIntensity:0.3});
   const box=(w,h,d)=>new T.BoxGeometry(w,h,d),mesh=(g,m,p,r=[0,0,0],s=[1,1,1])=>{const o=new T.Mesh(g,m);o.position.set(...p);o.rotation.set(...r);o.scale.set(...s);return o};
   const g=new T.Group();
   // the body: planks, a metal skirt, two bands and gold corners
@@ -24,21 +24,40 @@ const THEME_CHEST={
   g.add(mesh(box(0.3,0.32,0.05),trim,[0,0.62,0.52]),mesh(box(0.06,0.12,0.02),dark,[0,0.6,0.55]),mesh(new T.CylinderGeometry(0.035,0.035,0.02,10),dark,[0,0.67,0.55],[Math.PI/2,0,0]));
   // inside: a warm glow and a heap of coins, hidden until the lid opens
   g.add(mesh(box(1.4,0.02,0.82),glow,[0,0.895,0]));
-  for(let i=0;i<16;i++){const a=i*2.4,r=0.12+(i%5)*0.11;g.add(mesh(new T.CylinderGeometry(0.11,0.11,0.035,14),coin,[Math.cos(a)*r*1.5,0.92+(i%3)*0.03,Math.sin(a)*r*0.6],[0.3*Math.sin(i),0,0.3*Math.cos(i)]))}
+  for(let i=0;i<42;i++){const a=i*2.4,r=Math.sqrt(i/42);g.add(mesh(new T.CylinderGeometry(0.1,0.1,0.032,16),coin,[Math.cos(a)*r*0.6,0.91+(1-r)*0.13+(i%3)*0.012,Math.sin(a)*r*0.32],[0.32*Math.sin(i*1.7),0,0.32*Math.cos(i*2.3)]))}
   // the lid: a half barrel on a hinge along the back edge, with bands and a hasp
   const lid=new T.Group();lid.position.set(0,0.89,-0.5);g.add(lid);
   const dome=new T.CylinderGeometry(0.5,0.5,1.6,24,1,false,0,Math.PI);dome.rotateZ(Math.PI/2);
-  lid.add(mesh(dome,wood,[0,0,0.5]));
+  lid.add(mesh(dome,wood,[0,0,0.5]),mesh(dome,M(kind=='monster'?0x2a1438:0x6a2a1c,{side:T.BackSide,roughness:0.9}),[0,0,0.5],[0,0,0],[0.985,0.97,0.97]));
   for(const x of[-0.52,0.52]){const t=new T.TorusGeometry(0.51,0.05,8,20,Math.PI);t.rotateY(Math.PI/2);lid.add(mesh(t,band,[x,0,0.5]))}
   const rimT=new T.TorusGeometry(0.505,0.035,6,20,Math.PI);rimT.rotateY(Math.PI/2);lid.add(mesh(rimT,trim,[-0.79,0,0.5]),mesh(rimT,trim,[0.79,0,0.5]));
   lid.add(mesh(box(1.66,0.06,0.07),band,[0,0.02,1.0]),mesh(box(0.2,0.24,0.06),trim,[0,-0.06,1.03]));
   if(kind=='gold'){const jm=[0xff2438,0x2f6fe0,0x18c868];[-0.3,0,0.3].forEach((x,i)=>lid.add(mesh(new T.OctahedronGeometry(0.075,0),M(jm[i],{roughness:0.05,metalness:0.1,emissive:jm[i],emissiveIntensity:0.25}),[x,0.43,0.78])))}
   if(kind=='monster'){for(const s of[-1,1]){lid.add(mesh(new T.ConeGeometry(0.1,0.42,8),M(0xf2e8d0),[s*0.62,0.42,0.45],[0,0,-s*0.5]));g.add(mesh(new T.SphereGeometry(0.07,10,8),trim,[s*0.3,0.6,0.52]))}
    for(const x of[-0.52,0.52])for(let i=0;i<3;i++){const a=0.4+i*1.15;lid.add(mesh(new T.ConeGeometry(0.04,0.14,6),M(0xd8d0c0),[x,Math.sin(a)*0.56,0.5+Math.cos(a)*0.56],[a-Math.PI/2,0,0]))}}
-  // a beam of light that pours out as it opens
-  const rays=mesh(new T.CylinderGeometry(0.95,0.55,1.8,20,1,true),new T.MeshBasicMaterial({color:C.inside,transparent:true,opacity:0,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,toneMapped:false}),[0,1.8,0]);
-  g.add(rays);
-  return{g,lid,glow,rays}}
+  // light that behaves like light: a soft bloom at the mouth, faint shafts that melt away at their edges and as they rise,
+  // and specks of gold dust drifting up through them. It swells as the lid opens, then holds steady.
+  const col=new T.Color(C.inside),add={transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false};
+  const soft=k.canvasTex(128,128,(x,w)=>{const q=x.createRadialGradient(w/2,w/2,0,w/2,w/2,w/2);q.addColorStop(0,'rgba(255,255,255,1)');q.addColorStop(.18,'rgba(255,255,255,.62)');q.addColorStop(.45,'rgba(255,255,255,.2)');q.addColorStop(.75,'rgba(255,255,255,.04)');q.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=q;x.fillRect(0,0,w,w)});
+  const bloom=new T.Sprite(new T.SpriteMaterial(Object.assign({map:soft,color:col,opacity:0},add)));bloom.position.set(0,1.05,0.1);
+  const core=new T.Sprite(new T.SpriteMaterial(Object.assign({map:soft,color:0xfffbe8,opacity:0},add)));core.position.set(0,0.98,0.1);
+  const U={uK:{value:0},uT:{value:0},uC:{value:col}};
+  const shaft=new T.ShaderMaterial(Object.assign({uniforms:U,side:T.DoubleSide,
+   vertexShader:'varying vec2 vU;varying vec3 vN,vP;void main(){vU=uv;vN=normalMatrix*normal;vec4 p=modelViewMatrix*vec4(position,1.);vP=-p.xyz;gl_Position=projectionMatrix*p;}',
+   fragmentShader:'uniform float uK,uT;uniform vec3 uC;varying vec2 vU;varying vec3 vN,vP;void main(){float a=vU.x*6.2832;'
+    +'float edge=pow(abs(dot(normalize(vN),normalize(vP))),2.4);float rise=pow(1.-vU.y,1.7)*smoothstep(0.,.08,vU.y);'
+    +'float s=.5+.28*sin(a*5.+uT*.35)+.22*sin(a*9.-uT*.5+1.7);gl_FragColor=vec4(mix(uC,vec3(1.,.98,.9),.35*(1.-vU.y)),uK*edge*rise*s*.5);}'},add));
+  const rays=new T.Group();rays.add(mesh(new T.CylinderGeometry(1.15,0.5,1.5,40,1,true),shaft,[0,1.65,0]),mesh(new T.CylinderGeometry(0.7,0.3,1.25,32,1,true),shaft,[0,1.52,0]));
+  const N=26,seed=[...Array(N)].map(()=>[Math.random(),Math.random()*6.28,Math.random(),0.1+Math.random()*0.16]),dp=new Float32Array(N*3),dc=new Float32Array(N*3);
+  const dg=new T.BufferGeometry();dg.setAttribute('position',new T.BufferAttribute(dp,3));dg.setAttribute('color',new T.BufferAttribute(dc,3));
+  const dust=new T.Points(dg,new T.PointsMaterial(Object.assign({map:soft,size:0.15,vertexColors:true},add)));dust.frustumCulled=false;
+  g.add(rays,bloom,core,dust);
+  const shine=(on,t)=>{const f=1+0.03*Math.sin(t*2.3)+0.02*Math.sin(t*5.1+1);U.uK.value=on;U.uT.value=t;rays.visible=bloom.visible=core.visible=dust.visible=on>0.01;
+   bloom.material.opacity=on*0.6*f;bloom.scale.set(2.5*(0.5+0.5*on),1.9*(0.5+0.5*on),1);core.material.opacity=on*0.6*f;core.scale.set(1.5,0.6,1);
+   for(let i=0;i<N;i++){const[a,b,r,v]=seed[i],h=(a+t*v)%1,w=(0.15+r*0.45)*(0.8+h*0.7),l=on*Math.sin(Math.PI*h)*(0.6+0.4*Math.sin(t*3+b));
+    dp[i*3]=Math.cos(b+t*0.25)*w*1.2;dp[i*3+1]=0.95+h*1.15;dp[i*3+2]=Math.sin(b+t*0.25)*w*0.7;dc[i*3]=col.r*l;dc[i*3+1]=col.g*l;dc[i*3+2]=col.b*l}
+   dg.attributes.position.needsUpdate=dg.attributes.color.needsUpdate=true};
+  return{g,lid,glow,shine}}
 };
 window.THEME_CHEST=THEME_CHEST;
 })();
