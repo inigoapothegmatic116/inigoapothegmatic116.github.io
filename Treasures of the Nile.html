@@ -681,6 +681,28 @@ header{position:relative;padding-right:calc(max(4vw,16px) + 170px)}header .kit{p
  -webkit-mask:radial-gradient(closest-side,#000 70%,#0000);mask:radial-gradient(closest-side,#000 70%,#0000)}
 /* ---------- praise you can read: a dark glow behind the words ---------- */
 .callout span{color:#fff4cc;padding:.5em .95em;background:radial-gradient(closest-side,#081026f2 35%,#081026b0 66%,#08102600);text-shadow:0 2px 0 #c98a1c,0 4px 0 #7a4a10,0 0 10px #000,0 0 30px #ffb000}
+
+/* ---------- title screen on a phone ---------- */
+@media (max-width:560px){
+ #title{flex-direction:column;justify-content:flex-start;overflow-x:hidden;overflow-y:auto;padding:calc(58px + env(safe-area-inset-top)) 14px 10px}
+ #title .tbg,#title .tshade,#title .tsp{position:fixed;inset:0;overflow:hidden}
+ #title .kit{position:fixed}
+ #title .tin::before{position:fixed;top:30%}
+ #title{scrollbar-width:none}#title::-webkit-scrollbar{display:none}
+ #title .tchest .tglow{inset:-8%}
+ #title .tin{margin:auto 0}
+ #title .tcat,#title .tcat .cat{width:88px}#title .tcat{margin:0 auto -4px}
+ #title .row{gap:8px;margin-top:10px}
+ #title .row:not(:has(.main)) button{flex:1 1 calc(50% - 8px);padding-left:8px;padding-right:8px;font-size:17px;white-space:nowrap}
+ #title .tmeta{flex-wrap:nowrap;gap:7px;margin-top:16px}
+ #title .tm{flex:1 1 0;min-width:0;flex-direction:column;gap:1px;padding:5px 4px;line-height:1.15}
+ #title .tm em{right:-2px}
+ #title .tchest{width:min(46vw,176px);margin-top:26px}
+ #title .tchest .tct{font-size:16px;margin:-4px 8px 0;padding:6px}#title .tchest .tcl{font-size:17px}
+ #title .tfoot{position:relative;left:auto;right:auto;bottom:auto;margin-top:12px;font-size:11px}
+}
+@media (max-width:560px) and (max-height:760px){#title .tcat{display:none}#title .tchest{width:140px}#title .tchest .tct{font-size:14px}}
+@media (max-width:560px) and (max-height:640px){#title .tkick{display:none}#title h1 .t1{font-size:17vw}#title h1 .t2{font-size:9vw}#title .row button{min-height:42px;padding-top:7px;padding-bottom:7px}#title .tchest{width:112px}#title .tchest .tct{font-size:12px;margin:-4px 2px 0}}
 </style>
 </head>
 <body>
