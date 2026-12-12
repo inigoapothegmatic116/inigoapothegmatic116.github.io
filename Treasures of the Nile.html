@@ -668,6 +668,8 @@ header{position:relative;padding-right:calc(max(4vw,16px) + 170px)}header .kit{p
 .catpal .bub{position:absolute;left:70px;bottom:62px;width:max-content;max-width:220px;background:#fff8e6;color:#2a1a04;font:700 15px/1.25 system-ui,sans-serif;padding:8px 12px;border-radius:14px;border:2px solid #c98a1c;box-shadow:0 4px 10px #0007}
 .catpal .bub::after{content:"";position:absolute;left:-9px;bottom:10px;border:8px solid transparent;border-right-color:#c98a1c}
 @media (max-width:560px){.catpal{width:64px;left:-6px}.catpal .cat svg{width:64px}.catpal .bub{left:54px;bottom:48px;max-width:170px;font-size:13px}}
+
+.callout.long span{font-size:min(54px,8.2vw)}
 </style>
 </head>
 <body>
@@ -917,11 +919,29 @@ function noise(d,freq,vol,when=0,q=.7){const a=A();if(!a)return;const t=a.curren
  const n=a.createBufferSource(),f=a.createBiquadFilter(),v=a.createGain();n.buffer=noiseBuf;f.type='lowpass';f.Q.value=q;
  f.frequency.setValueAtTime(freq,t);f.frequency.exponentialRampToValueAtTime(80,t+d);
  v.gain.setValueAtTime(vol,t);v.gain.exponentialRampToValueAtTime(.0001,t+d);n.connect(f).connect(v).connect(master);n.start(t);n.stop(t+d)}
+// a rush of air: noise through a narrow filter that slides from one pitch to another
+function sweep(d,f0,f1,vol,when=0,q=1.6){const a=A();if(!a)return;const t=a.currentTime+when,n=a.createBufferSource(),f=a.createBiquadFilter(),v=a.createGain();
+ n.buffer=noiseBuf;n.loop=true;f.type='bandpass';f.Q.value=q;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(f1,t+d);
+ v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(vol,t+d*.35);v.gain.exponentialRampToValueAtTime(.0001,t+d);n.connect(f).connect(v).connect(master);n.start(t);n.stop(t+d+.05)}
+// each step of a chain reaction climbs this scale
+const STEP=[1,1.122,1.26,1.498,1.682,2,2.245,2.52,2.997,3.364,4];
 const SFX={
+ // a line: a quick run up the harp, air rushing both ways and a bell that rings on
+ line(p=1,v=1){[293.7,370,392,440,587.3,740,784,880].forEach((f,i)=>{tone(f*p,.42,'triangle',.11*v,i*.028);if(i%2)tone(f*p*2,.3,'sine',.035*v,i*.028+.01)});
+  sweep(.55,500,6500,.5*v);tone(1174.7*p,1,'sine',.07*v,.24);tone(1760*p,.8,'sine',.035*v,.28);tone(98,.35,'sine',.28*v,0,55);shake(.45*v)},
+ // a blast: a soft punch, a bronze gong, crackling fire and a shower of falling sparks
+ blast(p=1,v=1){tone(130,.45,'sine',.5*v,0,40);noise(.45,1500,.36*v);sweep(.4,3500,300,.35*v);
+  [1,1.48,2.09,2.76,3.9].forEach((m,i)=>tone(174.6*p*m,1.7-i*.25,'sine',[.17,.1,.075,.05,.03][i]*v,.01));
+  for(let i=0;i<8;i++)noise(.035,5000+Math.random()*4000,.2*v,.1+i*.055+Math.random()*.04,4);
+  [2093,1760,1480,1174.7,880].forEach((f,i)=>tone(f*Math.min(p,1.5),.28,'sine',.045*v,.16+i*.07));shake(1.1*v)},
+ // a star stone: a wide glowing chord that swells and scatters into bells
+ orb(p=1,v=1){[146.8,293.7,370,440,587.3].forEach((f,i)=>{tone(f*p,1.3,'triangle',.085*v,i*.02);tone(f*p*1.006,1.3,'sine',.06*v,i*.02)});
+  [784,988,1174.7,1480,1568,1976,2349].forEach((f,i)=>tone(f*p,.55,'sine',.075*v,.08+i*.055));sweep(.9,300,8000,.45*v);tone(73.4,.8,'sine',.4*v,0,40);shake(1.2*v)},
+ special(k,i=0){if(i>10)return;const p=STEP[i],v=1/(1+i*.22);k==3?SFX.orb(Math.min(p,1.5),v):k==4?SFX.blast(p,v):SFX.line(Math.min(p,3),v)},
  match(ch){const b=[262,294,330,392,440,523,587,659,784][Math.min(ch-1,8)];tone(b,.32,'triangle',.22);tone(b*1.5,.3,'sine',.12,.03);tone(b*2,.25,'sine',.08,.06);noise(.12,3000,.12)},
  boom(big=1){tone(150,.6*big,'sine',.75,0,38);tone(80,.8*big,'triangle',.4,0,30);noise(.7*big,1800,.6);noise(.25,6000,.2);shake(big)},
  zap(){tone(900,.35,'sawtooth',.08,0,220);noise(.35,4000,.25);tone(120,.4,'sine',.5,0,45);shake(.6)},
- star(){[784,988,1175,1568,1976].forEach((f,i)=>tone(f,.4,'sine',.13,i*.06));SFX.boom(1.4)},
+ star(){[784,988,1175,1568,1976].forEach((f,i)=>tone(f,.4,'sine',.13,i*.06));SFX.orb()},
  swap(){tone(330,.16,'sine',.09,0,620);noise(.16,3200,.09,0,1.5)},
  land(w=0){tone(150,.08,'triangle',.1,w,90);noise(.05,2200,.07,w,1)},
  cascade(){for(let i=0;i<8;i++){tone(200+i*30,.06,'triangle',.05,.25+i*.06,140);noise(.04,1800,.04,.25+i*.06,1)}},
@@ -1010,8 +1030,11 @@ function burstAt(r,c,col,n,rb){rb=rb||B.getBoundingClientRect();const w=rb.width
 // special charms go off with something bigger: a beam down the line, or a shockwave for a blast
 function bigFx(o){if(RM)return;const rb=B.getBoundingClientRect(),w=rb.width/N,[x,y]=cxy(o.r,o.c,rb),col=o.t>=0?COL[o.t]:'#ffe58a';
  if(o.s==1||o.s==2){const h=o.s==1;FL.push({p:h?[rb.left,y,rb.right,y]:[x,rb.top,x,rb.bottom],l:26,L:26,w:w*.14,col});
-  for(let i=0;i<N;i++){const[px,py]=h?cxy(o.r,i,rb):cxy(i,o.c,rb);burst(px,py,col,5,3,28,.04,4);sparkle(px,py,1)}wave(x,y,w*1.3,'#fff',5,18)}
- else if(o.s==4){wave(x,y,w*2.4,col,12,32);wave(x,y,w*1.5,'#fff',6,22);burst(x,y,col,46,7.5,46,.12,6);burst(x,y,'#ffb347',20,5,40,.1,5);sparkle(x,y,10,'#ffe58a');dust(x,y,24);flash(.45)}
+  for(let i=0;i<N;i++){const[px,py]=h?cxy(o.r,i,rb):cxy(i,o.c,rb);burst(px,py,col,5,3,28,.04,4);sparkle(px,py,1)}wave(x,y,w*1.3,'#fff',5,18);
+  for(const e of[0,N-1]){const[ex,ey]=h?cxy(o.r,e,rb):cxy(e,o.c,rb);comet(x,y,ex,ey,col)}}
+ else if(o.s==4){wave(x,y,w*2.4,col,12,32);wave(x,y,w*1.5,'#fff',6,22);burst(x,y,col,46,7.5,46,.12,6);burst(x,y,'#ffb347',20,5,40,.1,5);sparkle(x,y,10,'#ffe58a');dust(x,y,24);flash(.45);
+  for(let i=0;i<12;i++){const a=i*.5236+Math.random()*.3,r0=w*.35,r1=w*(1.5+Math.random()*.9);FL.push({p:[x+Math.cos(a)*r0,y+Math.sin(a)*r0,x+Math.cos(a)*r1,y+Math.sin(a)*r1],l:16+i%4*3,L:26,w:3.5,col:i%2?'#ff8a2a':'#ffd54a'})}
+  setTimeout(()=>{wave(x,y,w*1.9,'#ff8a2a',5,26);burst(x,y,'#ffe58a',26,3.2,60,.13,3)},130)}
  if(o.s==4||o.s==3)setTimeout(()=>party(1),120);
  if(o.s==3){wave(x,y,w*4.5,'#c9a0ff',9,42);wave(x,y,w*2.5,'#fff',5,30);sparkle(x,y,14);dust(x,y,20);flash(.35)}
  kick()}
@@ -1040,7 +1063,7 @@ function confetti(x,y,w,n,dir=0){const cs=['#ffd54a','#ff6b6b','#5fd8ff','#8dff7
  for(let i=0;i<n&&P.length<1400;i++){const a=dir?-Math.PI/2+dir*(.2+Math.random()*.7):Math.PI/2+(Math.random()-.5)*.6,sp=dir?6+Math.random()*7:1+Math.random()*2;
   P.push({x:x+(Math.random()-.5)*w,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,l:190+Math.random()*90,L:280,c:cs[i%6],g:.06,z:6+Math.random()*4,k:4,ph:Math.random()*6.283})}kick()}
 function floatText(t,r,c,big,ch=1){const e=document.createElement('div');e.className='float'+(big?' big':'')+' c'+Math.min(4,ch);e.textContent=t;e.style.left=(c+.5)*12.5+'%';e.style.top=(r+.5)*12.5+'%';B.appendChild(e);setTimeout(()=>e.remove(),1200)}
-function callout(t,lvl=1){B.querySelectorAll('.callout').forEach(x=>x.remove());const e=document.createElement('div');e.className='callout';e.innerHTML=`<i></i><span>${t}</span>`;B.appendChild(e);SFX.callout(lvl);
+function callout(t,lvl=1){B.querySelectorAll('.callout').forEach(x=>x.remove());const e=document.createElement('div');e.className='callout'+(t.length>14?' long':'');e.innerHTML=`<i></i><span>${t}</span>`;B.appendChild(e);SFX.callout(lvl);
  const rb=B.getBoundingClientRect();sparkle(rb.left+rb.width/2,rb.top+rb.height*.42,8+lvl*2,'#ffe58a');setTimeout(()=>e.remove(),1400)}
 // camera shake: a few decaying jolts, stronger for bigger moments
 function shake(big){if(RM)return;if(window.Board3D&&Board3D.on)Board3D.shake(big);const f=document.querySelector('.frame'),a=4+7*Math.min(2,big),k=[];
@@ -1118,17 +1141,31 @@ function findMove(){
    const ta=a.t;a.t=b.t;b.t=ta;const ok=runs().length>0;b.t=a.t;a.t=ta;if(ok)return[a,b]}}
  return null}
 
+// the special charms touching this one, still waiting to go off
+function touching(o){const a=[];for(let dr=-1;dr<2;dr++)for(let dc=-1;dc<2;dc++){const x=at(o.r+dr,o.c+dc);if(x&&x!==o&&!x.fired&&!x.lock&&(sp(x)||x.s==8))a.push(x)}return a}
+// an arc of golden lightning from one special charm to the next
+function arc(a,b){if(RM)return;const rb=B.getBoundingClientRect(),[x0,y0]=cxy(a.r,a.c,rb),[x1,y1]=cxy(b.r,b.c,rb);
+ for(let j=0;j<2;j++){const p=[x0,y0];for(let i=1;i<6;i++){const f=i/6;p.push(x0+(x1-x0)*f+(Math.random()-.5)*20,y0+(y1-y0)*f+(Math.random()-.5)*20)}p.push(x1,y1);FL.push({p,l:20,L:20,w:j?2.5:4.5,col:j?'#fff0b0':'#ffb52e'})}
+ sparkle(x1,y1,5,'#ffe58a');kick()}
+// a comet that races from the charm to the end of its line, shedding sparks
+function comet(x0,y0,x1,y1,col){if(RM)return;const T=15;let i=0;const f=()=>{const k=i/T,x=x0+(x1-x0)*k,y=y0+(y1-y0)*k;burst(x,y,'#fff',2,1.2,14,.01,5);burst(x,y,col,4,2.4,26,.05,4);if(i%3==0)sparkle(x,y,1,'#ffe58a');
+  if(++i<=T)requestAnimationFrame(f);else{wave(x1,y1,34,col,4,18);burst(x1,y1,'#ffe58a',14,4.5,34,.1,4)}};f()}
 async function clearSet(kill,creates){
- const q=[...kill];
- while(q.length){const k=q.pop();const[r,c]=k.split(',').map(Number);const o=g[r][c];if(!o||o.fired||!o.s||(o.s>=5&&o.s!=8))continue;
+ const q=[...kill],fired=[],G0=g;let links=0;
+ while(q.length){const k=q.shift();const[r,c]=k.split(',').map(Number);const o=g[r][c];if(!o||o.fired||!o.s||(o.s>=5&&o.s!=8))continue;
   o.fired=1;let add=[];
   if(o.s==8)add=oddFx(o);
   else if(o.s==1)add=g[r].map((_,i)=>[r,i]);
   else if(o.s==2)add=g.map((_,i)=>[i,c]);
   else if(o.s==4){for(let dr=-1;dr<2;dr++)for(let dc=-1;dc<2;dc++)if(at(r+dr,c+dc))add.push([r+dr,c+dc])}
   else{const cnt={};tiles().forEach(x=>{if(x.t>=0)cnt[x.t]=(cnt[x.t]||0)+1});const t=+Object.keys(cnt).sort((x,y)=>cnt[y]-cnt[x])[0];add=tiles().filter(x=>x.t===t).map(x=>[x.r,x.c]);beams(o,add)}
-  bigFx(o);if(o.s==4)SFX.boom(1.2);else if(o.s!=3)SFX.zap();
+  fired.push(o);
+  for(const x of touching(o)){const kk=x.r+','+x.c;if(!kill.has(kk)){x.lit=o;links++}add.push([x.r,x.c])}
   for(const[a,b]of add){const kk=a+','+b;if(!kill.has(kk)){kill.add(kk);q.push(kk)}}}
+ // they go off one after another, each a note higher than the last
+ if(fired.length){const gap=RM?0:fired.length>5?85:140,go=(o,i)=>{if(g!==G0)return;if(o.lit)arc(o.lit,o);o.lit=null;bigFx(o);SFX.special(o.s,i)};
+  fired.forEach((o,i)=>i&&gap?setTimeout(go,Math.min(i,10)*gap,o,i):go(o,i));if(links)callout(links>2?'Chain reaction! ×'+(links+1):'Chain reaction!',Math.min(6,2+links));
+  if(fired.length>1&&gap){await sleep(Math.min(fired.length-1,10)*gap);if(g!==G0)return}}
  for(const k of [...kill]){const[r,c]=k.split(',').map(Number);const o=g[r]&&g[r][c];if(!o||o.t==-4)kill.delete(k)}
  // feathers, marble blocks and statues give way when a charm next to them is cleared
  for(const k of [...kill]){const[r,c]=k.split(',').map(Number);if(g[r][c].t<-1)continue;for(const[dr,dc]of[[1,0],[-1,0],[0,1],[0,-1]]){const x=at(r+dr,c+dc);if(x&&(x.t==-3||x.t==-5||x.t==-6))kill.add((r+dr)+','+(c+dc))}}
@@ -1209,14 +1246,14 @@ async function resolve(swapped){
   await clearSet(kill,creates);swapped=null}}
 
 async function combo(a,b){const s=[a.s,b.s].sort(),kill=new Set(),add=(r,c)=>{if(at(r,c))kill.add(r+','+c)};
- a.fired=b.fired=1;add(a.r,a.c);add(b.r,b.c);
+ a.fired=b.fired=1;add(a.r,a.c);add(b.r,b.c);for(const o of[a,b])for(const x of touching(o)){x.lit=o;add(x.r,x.c)}
  if(s[0]==3&&s[1]==3){SFX.star();SFX.boom(2);callout("Pharaoh's fortune!",6);tiles().forEach(x=>add(x.r,x.c));beams(b,tiles().map(x=>[x.r,x.c]))}
  else if(s.includes(3)){const orb=a.s==3?a:b,o=orb===a?b:a;SFX.star();callout('Spectacular!',5);o.fired=0;
   const hit=[];for(const x of tiles())if(x.t===o.t&&x!==o&&x.s<3){x.s=o.s==4?4:(Math.random()<.5?1:2);x.fired=0;paint(x);x.el.classList.add('charge');add(x.r,x.c);hit.push([x.r,x.c])}beams(orb,hit);
   await sleep(500)}
- else if(s[0]==4){SFX.boom(2);callout('Kaboom!',4);for(let dr=-2;dr<3;dr++)for(let dc=-2;dc<3;dc++)add(b.r+dr,b.c+dc)}
- else if(s[1]==4){SFX.boom(1.6);SFX.zap();callout('Mighty blast!',4);for(let d=-1;d<2;d++)for(let i=0;i<N;i++){add(b.r+d,i);add(i,b.c+d)}}
- else{SFX.zap();callout('Crossfire!',3);for(let i=0;i<N;i++){add(b.r,i);add(i,b.c)}}
+ else if(s[0]==4){SFX.boom(1.5);SFX.blast(.75,1.2);callout('Kaboom!',4);for(let dr=-2;dr<3;dr++)for(let dc=-2;dc<3;dc++)add(b.r+dr,b.c+dc)}
+ else if(s[1]==4){SFX.blast(.84,1.1);SFX.line(1,.9);callout('Mighty blast!',4);for(let d=-1;d<2;d++)for(let i=0;i<N;i++){add(b.r+d,i);add(i,b.c+d)}}
+ else{SFX.line(1);SFX.line(1.498,.6);callout('Crossfire!',3);for(let i=0;i<N;i++){add(b.r,i);add(i,b.c)}}
  await clearSet(kill,[])}
 
 async function trySwap(a,b){
@@ -1226,7 +1263,7 @@ async function trySwap(a,b){
  busy=true;unhint();setSel(null);chain=0;tip('');
  const prev=undoS;snap();SFX.swap();swapG(a,b);await sleep(SW+20);
  if(sp(a)&&sp(b)){useMove();await combo(a,b);await resolve(null)}
- else if(a.s==3||b.s==3){const orb=a.s==3?a:b,o=orb===a?b:a,kill=new Set([orb.r+','+orb.c]);orb.fired=1;useMove();SFX.star();
+ else if(a.s==3||b.s==3){const orb=a.s==3?a:b,o=orb===a?b:a,kill=new Set([orb.r+','+orb.c]);orb.fired=1;for(const x of touching(orb)){x.lit=orb;kill.add(x.r+','+x.c)}useMove();SFX.star();
   for(const x of tiles())if(x.t===o.t){kill.add(x.r+','+x.c);x.el.classList.add('charge')}beams(orb,[...kill].map(k=>k.split(',').map(Number)));
   await sleep(380);await clearSet(kill,[]);await resolve(null)}
  else if(!runs().length){SFX.swapNo();undoS=prev;swapG(a,b,SW+120,true);await sleep(SW+140);busy=false;idle();ub();return}
@@ -1865,6 +1902,7 @@ function how(){showCard(`<h2>How to play</h2><div class="howg">
  <div><span class="tile lh demo">${icon(1)}</span><p><b>Match 4 in a line</b> for a glowing charm. When matched it clears its whole row or column.</p></div>
  <div><span class="tile bomb demo">${icon(2)}</span><p><b>Match in an L or T shape</b> for a blast charm. It explodes the 3 by 3 square around it.</p></div>
  <div>${icon(-1)}<p><b>Match 5 in a row</b> for a star stone. Swap it with any charm to clear every charm of that kind.</p></div>
+  <div><span class="tile bomb demo">${icon(4)}</span><p><b>Chain reaction</b>: special charms that touch set each other off. Build them side by side!</p></div>
  <div>${icon(-1)}<span class="tile bomb demo">${icon(4)}</span><p><b>Swap two special charms together</b> for a giant combo.</p></div>
  <div>${SANDI}<p><b>Sand</b> clears when you match on top of it. Darker sand needs more matches.</p></div>
  <div>${URNI}<p><b>Buried jars</b> are dug up when all the sand in their dotted outline is cleared.</p></div>
@@ -1984,8 +2022,8 @@ $('bgrid').addEventListener('click',async e=>{const el=e.target.closest('.bb');i
  else{busy=true;bhud();swirl();await sleep(350);shuffleSync();busy=false;tip('The charms have been shuffled.')}
  bhud();idle()});
 async function useAim(o){const id=aim;aim=null;B.classList.remove('aim');tip('');
- charges[id]--;save();undoS=null;busy=true;unhint();bhud();chain=0;id=='mallet'?SFX.boom(.8):SFX.zap();
- const kill=new Set(id=='mallet'?[o.r+','+o.c]:id=='pot'?[-1,0,1].flatMap(a=>[-1,0,1].map(b=>(o.r+a)+','+(o.c+b))):g[o.r].map((_,c)=>o.r+','+c));if(id=='pot')SFX.boom(1.2);
+ charges[id]--;save();undoS=null;busy=true;unhint();bhud();chain=0;id=='mallet'?SFX.boom(.8):id=='pot'?SFX.blast():SFX.line();
+ const kill=new Set(id=='mallet'?[o.r+','+o.c]:id=='pot'?[-1,0,1].flatMap(a=>[-1,0,1].map(b=>(o.r+a)+','+(o.c+b))):g[o.r].map((_,c)=>o.r+','+c));
  await clearSet(kill,[]);await resolve(null);if(!findMove())await shuffle();
  busy=false;check();ub();bhud();idle()}
 
