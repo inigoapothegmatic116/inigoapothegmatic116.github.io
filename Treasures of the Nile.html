@@ -10,7 +10,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Nile Treasures">
 <script>/* the offline helper; left off while testing on this computer unless the address has ?sw */
 if('serviceWorker' in navigator&&location.protocol!=='file:'&&(!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)||/[?&]sw\b/.test(location.search)))
- addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+ {const sw=navigator.serviceWorker,had=!!sw.controller;let done=0;
+  // when a new version arrives, show it at once, unless somebody is in the middle of a game
+  sw.addEventListener('controllerchange',()=>{const g=document.getElementById('gbar'),o=document.getElementById('ov'),idle=document.getElementById('title')&&(!o||o.hidden);if(!had||done||!(idle||!g||!g.textContent))return;done=1;location.reload()});
+  addEventListener('load',()=>sw.register('sw.js').catch(()=>{}))}
 /* "Install on this phone": phones that can install web apps directly (Android) get a button on the welcome card */
 (function(){let ask=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;add()});addEventListener('appinstalled',()=>{ask=null;document.querySelectorAll('.instB').forEach(b=>b.remove())});
  function add(){if(!ask)return;const row=[...document.querySelectorAll('#title .row,#card .row')].find(r=>r.querySelector('[data-go=how]'));if(!row||row.querySelector('.instB'))return;

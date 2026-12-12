@@ -1,10 +1,13 @@
 /* Offline helper for Treasures of the Nile (made by tools/make_pwa.py; do not edit by hand).
    Keeps a copy of every game file so the game opens and plays with no connection. Fonts from Google Fonts are
    kept too, the first time they load. A new version replaces the old copy the next time the game is opened online. */
-const VERSION='c965e7f26642',CACHE='nile-'+VERSION,FONTS='nile-fonts';
+const VERSION='abc2d79b192c',CACHE='nile-'+VERSION,FONTS='nile-fonts';
 const FILES=["./", "./Treasures%20of%20the%20Nile.html", "./index.html", "./manifest.webmanifest", "./lib/three/three.bundle.js", "./engine/board3d.js", "./engine/catview3d.js", "./engine/chest3d.js", "./engine/detail3d.js", "./engine/foeview3d.js", "./engine/fx.js", "./engine/map3d.js", "./engine/quality3d.js", "./engine/sculpt3d.js", "./engine/sfxbank.js", "./engine/village3d.js", "./engine/villagelife3d.js", "./engine/villagers3d.js", "./themes/nile/board3d.js", "./themes/nile/cat3d.js", "./themes/nile/chest3d.js", "./themes/nile/dad.jpg", "./themes/nile/foes3d.js", "./themes/nile/map3d.js", "./themes/nile/village3d.js", "./icons/apple-touch-icon.png", "./icons/favicon-32.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png"];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
-self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE&&k!==FONTS).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
+self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting()))});
+// versions that could not start in Firefox (December 2026): a page still showing one is restarted with the new files
+const STUCK=['nile-5e8484fa7632','nile-961d892a2e23','nile-908c6c2cdc62','nile-c965e7f26642'];
+self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE&&k!==FONTS).map(k=>caches.delete(k))).then(()=>self.clients.claim()).then(()=>{
+ if(/Firefox/.test(self.navigator.userAgent)&&ks.some(k=>STUCK.includes(k)))return self.clients.matchAll({type:'window'}).then(cs=>{cs.forEach(c=>c.navigate(c.url).catch(()=>{}))})})))});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);
  // fonts: use the kept copy, and refresh it in the background
  if(u.host==='fonts.googleapis.com'||u.host==='fonts.gstatic.com'){e.respondWith(caches.open(FONTS).then(c=>c.match(r).then(hit=>{
